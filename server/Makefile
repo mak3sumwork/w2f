@@ -22,7 +22,7 @@ SERVER   := build/w2f_server
 BALANCE  := build/w2f_balance
 RECORD   := build/w2f_record_fights
 
-.PHONY: all test test-engine test-net check-isolation demo server server-release balance ladder golden sample-fights blockouts crafted clean
+.PHONY: all test test-quiet test-engine test-net check-isolation demo server server-release balance ladder golden sample-fights blockouts crafted clean
 all: $(TEST) $(NET_TEST) $(DEMO) $(SERVER)
 
 build/engine/%.o: src/%.cpp $(HDR)
@@ -63,6 +63,17 @@ test-net: $(NET_TEST)
 	./$(NET_TEST)
 
 test: test-engine test-net
+
+# Quiet: build, run both suites in parallel, print only warnings / errors / FAIL lines and one summary line. Full log: build/test.log
+test-quiet:
+	@mkdir -p build
+	@$(MAKE) -s check-isolation $(TEST) $(NET_TEST) > build/test.log 2>&1 || { grep -E 'warning|error|isolation' build/test.log | head -20; echo "BUILD FAILED (see server/build/test.log)"; exit 1; }
+	@if grep -q 'warning:' build/test.log; then grep -E 'warning:' build/test.log | head -10; echo "WARNINGS: zero-warning rule broken (see server/build/test.log)"; exit 1; fi
+	@( ./$(TEST) > build/test-engine.log 2>&1; echo $$? > build/test-engine.rc ) & ( ./$(NET_TEST) > build/test-net.log 2>&1; echo $$? > build/test-net.rc ) & wait
+	@cat build/test-engine.log build/test-net.log >> build/test.log
+	@grep -E 'FAIL|Sanitizer|runtime error' build/test-engine.log build/test-net.log | head -20 || true
+	@e=$$(grep -E 'checks, ' build/test-engine.log | tail -1); n=$$(grep -E 'checks, ' build/test-net.log | tail -1); \
+	 if [ "$$(cat build/test-engine.rc)" = 0 ] && [ "$$(cat build/test-net.rc)" = 0 ]; then echo "TESTS OK  engine: $$e | net: $$n"; else echo "TESTS FAILED  engine: $${e:-crashed} | net: $${n:-crashed}"; exit 1; fi
 
 server: $(SERVER)
 

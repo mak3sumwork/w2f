@@ -27,3 +27,4 @@ server/docs/animations/
 
 # demo 2.1: the CC0 sound packs tools/make_sfx_cc0.py downloads (kenney.nl); only the finished docs/sfx/*.wav are kept
 server/tools/.cc0_sounds/
+.claude/.server-dirty
