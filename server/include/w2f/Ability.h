@@ -94,6 +94,8 @@ enum class StatusType : std::uint8_t {
     Omnivamp,            // the holder heals this % of all damage it deals (after mitigation)
     Awakened,            // a stationary unit (a plant) may walk and attack while it has this ("the forest comes to life")
     Piloting,            // inside Hexa: cannot act and cannot be affected by anything; ends when Hexa dies (the pilot ejects)
+    // ---- v2 engine (December 2026): shown by the viewer only, the v2 simulator has its own statuses ----
+    Taunt, Reflect, Link, DeathWard, Duel, Marked, Undying,
 };
 constexpr bool IsFlatBonusStatus(StatusType t) {
     return t == StatusType::BonusAttackDamage || t == StatusType::BonusArmor || t == StatusType::BonusMagicResist ||

@@ -25,6 +25,17 @@ void ReplayCombatLog(const CombatLog& log, ICombatEventSink& sink) {
             case CombatEventType::SpellInterrupted: sink.OnSpellInterrupted(e.tick, e.unit, e.ability); break;
             case CombatEventType::ManaChanged: sink.OnManaChanged(e.tick, e.unit, e.amount); break;
             case CombatEventType::Overtime: sink.OnOvertime(e.tick, e.amount, e.duration); break;
+            case CombatEventType::UnitOut:
+            case CombatEventType::UnitReturn:
+            case CombatEventType::Revive:
+            case CombatEventType::MaxHpChanged:
+            case CombatEventType::AreaEffect:
+            case CombatEventType::ZoneMarked:
+            case CombatEventType::TrapPlaced:
+            case CombatEventType::PassiveTriggered:
+            case CombatEventType::Rally:
+            case CombatEventType::StatSteal:
+            case CombatEventType::Grow: sink.OnV2Event(e); break;
         }
     }
 }

@@ -9,7 +9,9 @@ namespace w2f::net::msg {
 namespace {
 
 const char* kEventTypeNames[] = {"Spawn", "Move", "Attack", "Damage", "Death", "SpellCast", "ShieldApplied", "ShieldEnded", "StatusApplied",
-                                 "StatusEnded", "ManaChanged", "Heal", "TraitActivated", "Teleport", "SpellInterrupted", "Overtime"};
+                                 "StatusEnded", "ManaChanged", "Heal", "TraitActivated", "Teleport", "SpellInterrupted", "Overtime",
+                                 "UnitOut", "UnitReturn", "Revive", "MaxHpChanged", "AreaEffect", "ZoneMarked", "TrapPlaced", "PassiveTriggered",
+                                 "Rally", "StatSteal", "Grow"};
 
 const char* LocationName(LocationType l) {
     switch (l) {

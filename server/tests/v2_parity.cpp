@@ -11,11 +11,13 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "w2f/Json.h"
+#include "w2f/V2Combat.h"
 #include "w2f/V2Sim.h"
 
 using namespace w2f;
@@ -109,6 +111,59 @@ void SplitLines(const std::string& text, std::vector<std::string>& out) {
     }
 }
 
+// The CombatEvent stream the UE client replays (V2Combat.h), checked against the v2 log it came from. "" = fine.
+std::string CheckEvents(const v2::Setup& setup) {
+    std::vector<UnitId> ids;
+    for (std::size_t i = 0; i < setup.boardA.size() + setup.boardB.size(); ++i) ids.push_back(static_cast<UnitId>(100001 + i));
+    V2Fight a, b;
+    if (!RunV2Fight(setup, ids, a) || !RunV2Fight(setup, ids, b)) return "simulate failed";
+    if (a.combat.checksum != b.combat.checksum) return "checksum not deterministic";
+    const CombatLog& c = a.combat;
+    if (c.endTick != a.log.endTick || c.survivors[0] != a.log.survivors[0] || c.survivors[1] != a.log.survivors[1]) return "end / survivors differ";
+    std::map<UnitId, int> hp;
+    std::map<UnitId, int> shields;
+    std::set<UnitId> dead;
+    int last = 0, deaths = 0, logDeaths = 0;
+    for (const v2::Event& e : a.log.events) logDeaths += e.t == v2::EventType::Death ? 1 : 0;
+    for (const CombatEvent& e : c.events) {
+        const std::string at = " (tick " + std::to_string(e.tick) + ", unit " + std::to_string(e.unit) + ")";
+        if (e.tick < last) return "ticks go backwards" + at;
+        last = e.tick;
+        if (e.type == CombatEventType::Spawn) {
+            if (hp.count(e.unit) != 0) return "spawned twice" + at;
+            hp[e.unit] = e.hpAfter;
+            continue;
+        }
+        if (e.unit != kInvalidUnitId && hp.count(e.unit) == 0) return "event for a unit never spawned" + at;
+        if (e.other != kInvalidUnitId && e.type != CombatEventType::Spawn && hp.count(e.other) == 0) return "other never spawned" + at;
+        switch (e.type) {
+            case CombatEventType::Damage:
+                if (e.absorbed < 0 || e.amount < e.absorbed) return "damage: absorbed > amount" + at;
+                if (hp[e.unit] - (e.amount - e.absorbed) != e.hpAfter && e.hpAfter != 0) return "damage: hp arithmetic" + at;
+                hp[e.unit] = e.hpAfter;
+                break;
+            case CombatEventType::Heal:
+            case CombatEventType::Revive:
+            case CombatEventType::MaxHpChanged: hp[e.unit] = e.hpAfter; break;
+            case CombatEventType::ShieldApplied: ++shields[e.unit]; break;
+            case CombatEventType::ShieldEnded:
+                if (--shields[e.unit] < 0) return "shield ended twice" + at;
+                break;
+            case CombatEventType::Death:
+                if (!dead.insert(e.unit).second && (e.flags & kFlagSummon) != 0) return "summon died twice" + at;
+                ++deaths;
+                shields[e.unit] = 0;
+                break;
+            case CombatEventType::TraitActivated:
+                if (e.tick != 0 || e.traitId == 0 || e.amount < 1 || e.subtype < 1) return "bad trait activation" + at;
+                break;
+            default: break;
+        }
+    }
+    if (deaths < logDeaths) return "missing deaths";
+    return "";
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -154,6 +209,7 @@ int main(int argc, char** argv) {
 
     std::vector<std::string> actual;
     int fight = 0;
+    int badEvents = 0;
     for (const json::Value& s : setups.Items()) {
         ++fight;
         v2::Setup setup;
@@ -182,6 +238,8 @@ int main(int argc, char** argv) {
                          " reason=" + (log.limit ? "Limit" : "Wipe") + " end=" + std::to_string(log.endTick) +
                          " survivors=" + std::to_string(log.survivors[0]) + "," + std::to_string(log.survivors[1]));
         actual.push_back("T " + v2::DumpTraits(log));
+        const std::string problem = CheckEvents(setup);
+        if (!problem.empty() && ++badEvents <= 5) std::printf("FIGHT %d events: %s\n", fight, problem.c_str());
     }
 
     if (argc >= 5 && std::string(argv[3]) == "--write") {
@@ -223,6 +281,6 @@ int main(int argc, char** argv) {
             }
         }
     }
-    std::printf("v2 parity: %d / %d fights identical\n", total - bad, total);
-    return bad == 0 ? 0 : 1;
+    std::printf("v2 parity: %d / %d fights identical, %d event streams bad\n", total - bad, total, badEvents);
+    return bad == 0 && badEvents == 0 ? 0 : 1;
 }

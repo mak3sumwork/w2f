@@ -705,6 +705,7 @@ private:
         i.mana = u.mana;
         i.manaMax = u.manaMax;
         i.range = u.range;
+        i.manaRegen = u.manaRegen;
         return i;
     }
 

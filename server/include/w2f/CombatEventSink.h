@@ -46,6 +46,8 @@ public:
     virtual void OnManaChanged(int /*tick*/, UnitId /*unit*/, int /*manaMilli*/) {}
     // The fight went into overtime: units act `speed` times faster from `tick`, until one team is wiped out (`durationTicks` is 0).
     virtual void OnOvertime(int /*tick*/, int /*speed*/, int /*durationTicks*/) {}
+    // The v2 engine's extra events (UnitOut ... Grow; fields in V2Combat.h).
+    virtual void OnV2Event(const CombatEvent& /*e*/) {}
 };
 
 // Dispatches every event of `log`, in stream order, to `sink`.

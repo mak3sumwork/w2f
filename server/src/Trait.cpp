@@ -75,7 +75,7 @@ std::unique_ptr<TraitDatabase> TraitDatabase::Create(std::vector<TraitDefinition
             lastCount = bp.count;
             const bool economic = bp.xpAfterCombat != 0 || bp.takedownsPerGold != 0 || bp.starDust.Any() || bp.grantUnit.champion != 0 ||
                                   !bp.plants.empty() || bp.moduleTier != 0 || bp.mutationSlots != 0;
-            if (bp.effects.empty() && bp.triggers.empty() && !economic) return fail("trait '" + trait.name + "': a breakpoint with no effects");
+            if (bp.effects.empty() && bp.triggers.empty() && !economic && !trait.v2) return fail("trait '" + trait.name + "': a breakpoint with no effects");
             if (bp.mutationSlots < -1 || bp.mutationSlots > 20 || (bp.mutationSlots != 0 && trait.mutations.empty())) {
                 return fail("trait '" + trait.name + "': mutationSlots (-1 = all, 0..20) need \"mutations\"");
             }

@@ -135,6 +135,7 @@ struct TraitDefinition {
     std::vector<TraitMutation> mutations;
     std::vector<TraitModule> modules;
     ChampionId invention = 0;                  // the summon that carries the chosen modules (Hexagon)
+    bool v2 = false;                           // the v2 engine applies the tiers (V2Combat.h): breakpoints are counts only
     QueenRule queen;
 
     // The breakpoints in force for a match that picked path `path` (ignored when the trait has no paths).

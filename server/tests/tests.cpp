@@ -30,6 +30,8 @@
 #include "w2f/ChampionLoader.h"
 #include "w2f/Json.h"
 #include "w2f/Text.h"
+#include "w2f/V2Combat.h"
+#include "w2f/V2Data.h"
 #include "SampleData.h"
 #include "ScriptedPlayer.h"
 
@@ -1606,6 +1608,7 @@ static bool ValidateCombatLog(const CombatLog& log, const ChampionDatabase& db, 
                 occupied.erase({v.pos.x, v.pos.y});
                 break;
             }
+            default: return fail("v2-only event in an old-engine log", e);
         }
     }
     int alive[2] = {0, 0};
@@ -12712,6 +12715,64 @@ static void TestTraitV2RiftHerald() {
     }
 }
 
+// The v2 engine behind the match (V2Combat.h): the catalog built from data/v2 is the 36 + 5 roster with v2 trait ids, and
+// whole bot matches run on the v2 simulator to the end, with valid logs, the same way twice.
+void TestV2Match() {
+    std::string error;
+    auto items = LoadItemDatabaseFromFile(std::string(W2F_DATA_DIR) + "/items.json", &error);
+    auto data = v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &error);
+    CHECK(items != nullptr && data != nullptr);
+    if (!items || !data) return;
+    V2Catalog catalog;
+    CHECK(BuildV2Catalog(*data, items.get(), catalog, &error));
+    if (!catalog.champions) return;
+    int pooled = 0, special = 0;
+    for (const ChampionDefinition& c : catalog.champions->All()) (c.IsPooled() ? pooled : special) += 1;
+    CHECK(pooled == 36 && special == 5);
+    CHECK(catalog.traits->All().size() == 17);
+    CHECK(catalog.encounters->All().size() == 3);
+    const auto play = [&](std::uint64_t seed, std::uint64_t& hash, int& fights) {
+        GameConfig cfg;
+        cfg.match.planningTicks = 60;
+        cfg.match.resolutionTicks = 30;
+        auto match = MatchManager::Create(cfg, *catalog.champions, seed, std::make_unique<V2CombatSimulator>(*data), &error, items.get(),
+                                          catalog.encounters.get(), nullptr, catalog.traits.get());
+        CHECK(match != nullptr);
+        if (!match) return;
+        struct Logs : IMatchListener {
+            std::uint64_t* hash;
+            int* fights;
+            bool bad = false;
+            void OnCombatSimulated(int /*round*/, const CombatOutcome& o) override {
+                if (o.log.events.empty()) return;
+                *fights += 1;
+                *hash = *hash * 1099511628211ull ^ o.log.checksum;
+                if (o.log.checksum != o.log.ComputeChecksum()) bad = true;
+                for (std::size_t i = 1; i < o.log.events.size(); ++i) bad = bad || o.log.events[i].tick < o.log.events[i - 1].tick;
+            }
+        } logs;
+        logs.hash = &hash;
+        logs.fights = &fights;
+        match->AddListener(&logs);
+        std::vector<AIBotController> bots;
+        for (int seat = 0; seat < kMaxPlayers; ++seat) bots.emplace_back(static_cast<PlayerId>(seat), seed, BotProfile{}, catalog.traits.get());
+        match->Start();
+        for (long tick = 0; !match->IsFinished() && tick < 2'000'000; ++tick) {
+            for (AIBotController& bot : bots) bot.Tick(*match);
+            match->Tick();
+        }
+        CHECK(match->IsFinished());
+        CHECK(!logs.bad);
+        CHECK(match->VerifyPoolIntegrity());
+    };
+    std::uint64_t a = 14695981039346656037ull, b = a;
+    int fightsA = 0, fightsB = 0;
+    play(7, a, fightsA);
+    play(7, b, fightsB);
+    CHECK(fightsA > 50);
+    CHECK(a == b && fightsA == fightsB);
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "--update-golden") {   // re-record tests/golden/fights.golden (see TestGoldenFights)
         const std::vector<GoldenFight> fights = PlayGoldenFights();
@@ -12722,6 +12783,7 @@ int main(int argc, char** argv) {
     }
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"Rng", TestRng},
+        {"v2 engine: catalog + whole bot matches", TestV2Match},
         {"ChampionDatabase", TestDatabase},
         {"Config validation", TestConfigValidation},
         {"SharedChampionPool", TestPool},

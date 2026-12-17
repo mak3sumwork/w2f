@@ -123,3 +123,8 @@ Whenever we lock down a major engine mechanic, rule or convention (a new primiti
   Every Luau `//` is `FloorDiv` (floors on negatives too); 64-bit `Num`; Rng = the Luau xoshiro128** (`Stream(name)` = FNV of the seed + name). Units live in a deque (summons append; references stay valid).
   Parity: `make test-v2` (also in `test-quiet`) replays `tests/data/v2_parity` (300 Lune fights: setups + FNV per fight's canonical text) and must match every fight; a full diff = `tools/v2_parity_dump.luau` (run in w2f-roblox) + `build/w2f_v2_parity data/v2 <dir>`.
   Unit references in Luau are read LIVE (e.g. Throw's circle follows its centre unit when a Rescue moves it): port those as `U(id).x`, never a cached copy.
+* **v2 in the match (A1 step 2, 2026-12-18)** (`include/w2f/V2Combat.h`): `V2CombatSimulator` builds each matchup's v2 fight (home = side A, away boards and monsters mirrored with
+  `BoardToArena`, champions not in data/v2 sit out) and converts the v2 log into CombatEvents; the mapping and the 11 appended event types (UnitOut..Grow) are listed in the header.
+  ShieldEnded / StatusEnded are derived (expiry or used up; a death clears them silently; nothing ends after `endTick`). Damage.amount = lost + absorbed. Takedowns = enemy damage in the last 90 ticks or the killer.
+  `BuildV2Catalog` = the match roster / traits (counts + ids only, `TraitDefinition::v2`) / creep rounds from data/v2; trait ids: `TRAIT_IDS` in `tools/port_v2.py`.
+  `w2f_server`, `w2f_balance`, `make sample-fights` use v2 unless `--old-engine`. `make test-v2` also checks every converted stream (ticks, spawns, HP arithmetic, shields, deaths, determinism).

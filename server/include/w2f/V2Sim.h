@@ -57,6 +57,7 @@ struct UnitInfo {
     int star = 1;
     int x = 0, y = 0;
     Num hp = 0, maxHp = 0, mana = 0, manaMax = 0, range = 0;
+    Num manaRegen = 0;            // mana per second (not in the canonical dump)
     std::int64_t unit = 0;        // 0 = none
     bool hasItems = false;
     std::vector<int> items;

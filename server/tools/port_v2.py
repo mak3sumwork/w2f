@@ -25,6 +25,11 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "v2
 # data the Luau engine ran, so the parity fixture never changes):
 #   * Najmi prototypes: ONE version each (user 2026-12-18): the old tier III numbers, ids 102/106/110/114/118/122.
 PROTOTYPES_ONE_VERSION = True
+#   * trait ids (the CombatEvent stream and the UE client name traits by id): the old data/traits.json ids where the name
+#     exists there, new ids appended for the traits it never had.
+TRAIT_IDS = {"Helios": 1, "Phaisa": 2, "Hexagon": 3, "Selini": 6, "Najmi": 7, "Coregons": 8, "Assassin": 9, "Bastion": 10,
+             "Bruiser": 11, "Sorcerer": 12, "Marksman": 13, "Mystic": 14, "Duelist": 15, "Nature": 17, "Hexa": 18,
+             "Omnilium": 20, "Blade Brothers": 21}
 
 # Roblox id -> C++ id (TASKS.md A1). Specials: Stonebark, Blossom, Protector, Vyolith, Phaisa Queen.
 IDS = {
@@ -132,7 +137,7 @@ def main():
             if tier.get("roles"):
                 o["roles"] = {role: mods(m) for role, m in tier["roles"].items()}
             tiers.append(o)
-        o = {"name": t["name"], "kind": t["kind"], "breakpoints": t["breakpoints"], "members": t["members"], "tiers": tiers}
+        o = {"id": TRAIT_IDS[t["name"]], "name": t["name"], "kind": t["kind"], "breakpoints": t["breakpoints"], "members": t["members"], "tiers": tiers}
         if t.get("unique"):
             o["unique"] = True
         if t.get("modules"):

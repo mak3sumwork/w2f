@@ -512,6 +512,8 @@ std::unique_ptr<Data> LoadData(const std::string& dir, std::string* error) {
             const json::Value& t = list->Items()[i];
             const std::string path = "traits[" + std::to_string(i + 1) + "]";
             TraitDef d;
+            Num id = 0;
+            if (r.OptInt(t, "id", id, path)) d.id = static_cast<std::uint32_t>(id);
             r.OptStr(t, "name", d.name, path);
             std::string kind;
             r.OptStr(t, "kind", kind, path);

@@ -26,6 +26,8 @@
 
 #include "w2f/AIBotController.h"
 #include "w2f/ChampionLoader.h"
+#include "w2f/V2Combat.h"
+#include "w2f/V2Data.h"
 #include "w2f/CombatSimulator.h"
 #include "w2f/MatchManager.h"
 
@@ -230,6 +232,7 @@ int main(int argc, char** argv) {
     std::uint64_t baseSeed = 1;
     std::string dataDir = W2F_DATA_DIR, jsonPath;
     long minFights = 150;
+    bool oldEngine = false;   // --old-engine: the pre-v2 roster and combat engine
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
@@ -238,15 +241,30 @@ int main(int argc, char** argv) {
         else if (a == "--data") dataDir = value();
         else if (a == "--json") jsonPath = value();
         else if (a == "--min-fights") minFights = std::atol(value());
-        else { std::fprintf(stderr, "usage: w2f_balance [--matches N] [--seed S] [--data DIR] [--json FILE] [--min-fights N]\n"); return 2; }
+        else if (a == "--old-engine") oldEngine = true;
+        else { std::fprintf(stderr, "usage: w2f_balance [--matches N] [--seed S] [--data DIR] [--json FILE] [--min-fights N] [--old-engine]\n"); return 2; }
     }
     if (matches < 1) matches = 1;
 
     std::string error;
-    auto champions = LoadChampionDatabaseFromFile(dataDir + "/champions.json", &error);
-    auto traits = champions ? LoadTraitDatabaseFromFile(dataDir + "/traits.json", &error) : nullptr;
-    auto items = traits ? LoadItemDatabaseFromFile(dataDir + "/items.json", &error) : nullptr;
-    auto encounters = items ? LoadEncounterDatabaseFromFile(dataDir + "/pve.json", champions.get(), items.get(), &error) : nullptr;
+    std::unique_ptr<ChampionDatabase> champions;
+    std::unique_ptr<TraitDatabase> traits;
+    std::unique_ptr<EncounterDatabase> encounters;
+    std::unique_ptr<v2::Data> v2data;
+    auto items = LoadItemDatabaseFromFile(dataDir + "/items.json", &error);
+    if (items && !oldEngine) {
+        V2Catalog catalog;
+        v2data = v2::LoadData(dataDir + "/v2", &error);
+        if (v2data && BuildV2Catalog(*v2data, items.get(), catalog, &error)) {
+            champions = std::move(catalog.champions);
+            traits = std::move(catalog.traits);
+            encounters = std::move(catalog.encounters);
+        }
+    } else if (items) {
+        champions = LoadChampionDatabaseFromFile(dataDir + "/champions.json", &error);
+        traits = champions ? LoadTraitDatabaseFromFile(dataDir + "/traits.json", &error) : nullptr;
+        encounters = traits ? LoadEncounterDatabaseFromFile(dataDir + "/pve.json", champions.get(), items.get(), &error) : nullptr;
+    }
     auto motherNature = encounters ? LoadMotherNatureDatabaseFromFile(dataDir + "/mother_nature.json", items.get(), &error) : nullptr;
     if (!motherNature || !ValidateChampionTraits(*champions, *traits, &error)) {
         std::fprintf(stderr, "Cannot load the data: %s\n", error.c_str());
@@ -260,7 +278,9 @@ int main(int argc, char** argv) {
     for (int m = 0; m < matches; ++m) {
         const std::uint64_t seed = baseSeed + static_cast<std::uint64_t>(m);
         GameConfig config;
-        auto match = MatchManager::Create(config, *champions, seed, std::make_unique<CombatSimulator>(config.combat, traits.get(), items.get()), &error, items.get(),
+        auto match = MatchManager::Create(config, *champions, seed, v2data ? std::unique_ptr<ICombatSimulator>(std::make_unique<V2CombatSimulator>(*v2data))
+                                                                 : std::make_unique<CombatSimulator>(config.combat, traits.get(), items.get()),
+                                          &error, items.get(),
                                           encounters.get(), motherNature.get(), traits.get());
         if (!match) { std::fprintf(stderr, "Cannot start a match: %s\n", error.c_str()); return 2; }
         match->AddListener(&collector);

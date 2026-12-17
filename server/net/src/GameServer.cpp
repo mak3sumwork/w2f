@@ -7,6 +7,7 @@
 
 #include "w2f/AIBotController.h"
 #include "w2f/CombatSimulator.h"
+#include "w2f/V2Combat.h"
 #include "w2f/Json.h"
 #include "w2f/net/JsonWriter.h"
 #include "w2f/net/BotNames.h"
@@ -396,6 +397,10 @@ public:
     std::unordered_map<ConnectionId, Conn> conns_;
     std::vector<Seat> seats_;
 
+    std::unique_ptr<ICombatSimulator> MakeSimulator() const {
+        if (data_.v2 != nullptr) return std::make_unique<V2CombatSimulator>(*data_.v2);
+        return std::make_unique<CombatSimulator>(config_.combat, data_.traits, data_.items);
+    }
     int MotherNatureEvery() const { return data_.motherNature != nullptr ? config_.match.motherNatureEveryRounds : 0; }
 
     bool Resume(const std::vector<std::uint8_t>& snapshot, const std::string& seatsJson, std::string* error) { return DoResume(snapshot, seatsJson, error); }
@@ -546,7 +551,7 @@ private:
         config_.match.playerCount = cfg_.seats;
         const std::uint64_t seed = cfg_.seed != 0 ? cfg_.seed : cfg_.entropy();
         std::string error;
-        auto simulator = std::make_unique<CombatSimulator>(config_.combat, data_.traits, data_.items);
+        auto simulator = MakeSimulator();
         match_ = MatchManager::Create(config_, *data_.champions, seed, std::move(simulator), &error, data_.items, data_.encounters, data_.motherNature, data_.traits);
         if (!match_) {   // a bad configuration is the operator's problem; tell the players and start over
             Broadcast(msg::Error("match_failed", "the server could not start the match: " + error));
@@ -655,7 +660,7 @@ private:
         config_ = data_.config;
         config_.match.playerCount = cfg_.seats;
         std::string restoreError;
-        auto simulator = std::make_unique<CombatSimulator>(config_.combat, data_.traits, data_.items);
+        auto simulator = MakeSimulator();
         auto restored = MatchManager::Restore(snapshot, config_, *data_.champions, std::move(simulator), &restoreError, data_.items, data_.encounters, data_.motherNature,
                                               RestoreOptions{}, data_.traits);
         if (!restored) return fail(restoreError);

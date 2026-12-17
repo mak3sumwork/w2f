@@ -660,7 +660,7 @@ static void TestLobby() {
     const json::Value started = r.Last(ghostReturn, "match_started");
     CHECK(Num(started, "player_id") == 1 && Num(started, "seats") == 3 && Num(started, "tick_rate") == kTicksPerSecond &&
           Num(*started.Find("phase_ticks"), "planning") == 90 && Num(*started.Find("board"), "columns") == kBoardColumns &&
-          started.Find("combat_event_types")->Items().size() == 16);
+          started.Find("combat_event_types")->Items().size() == 27);
 
     // The match is full of its own players: a 4th connection is turned away, and the seat holders are unaffected.
     const ConnectionId late = r.Connect();
@@ -3262,7 +3262,7 @@ static void TestJsonSchemas() {
         CHECK(validated[needed] > 0 || std::string(needed) == "pong" || std::string(needed) == "error" || std::string(needed) == "match_over" || std::string(needed) == "player_eliminated");
     }
     // 2b. The sample fights handed to the UE5 developers (docs/sample_fights) are real messages: they must satisfy the schema too.
-    for (const char* file : {"catalog", "01-melee-brawl", "02-ranged-projectiles-and-dots", "03-spell-areas", "04-overtime"}) {
+    for (const char* file : {"catalog", "01-melee-brawl", "02-ranged-projectiles-and-dots", "03-helios-vs-najmi", "04-overtime"}) {
         const std::string text = ReadWholeFile(std::string(W2F_SCHEMA_DIR) + "/../sample_fights/" + file + ".json");
         CHECK(!text.empty());
         if (!text.empty()) checkMessage(text);

@@ -261,6 +261,7 @@ struct ModuleDef {
 enum class TraitKind : std::uint8_t { Origin, Class };
 
 struct TraitDef {
+    std::uint32_t id = 0;   // the CombatEvent / UE trait id (0 = none given)
     std::string name;
     TraitKind kind = TraitKind::Origin;
     std::vector<int> breakpoints;

@@ -96,7 +96,9 @@ enum class CombatWinner : std::uint8_t { Home, Away, Draw };
 // Coordinates are arena hexes (see BoardToArena); the same log is shown to both players.
 enum class CombatEventType : std::uint8_t {
     Spawn, Move, Attack, Damage, Death, SpellCast, ShieldApplied, ShieldEnded, StatusApplied, StatusEnded, ManaChanged,
-    Heal, TraitActivated, Teleport, SpellInterrupted, Overtime
+    Heal, TraitActivated, Teleport, SpellInterrupted, Overtime,
+    // v2 engine (V2Combat.h has the fields): appended only, the numbers are in the stream.
+    UnitOut, UnitReturn, Revive, MaxHpChanged, AreaEffect, ZoneMarked, TrapPlaced, PassiveTriggered, Rally, StatSteal, Grow
 };
 
 // CombatEvent::flags

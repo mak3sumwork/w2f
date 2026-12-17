@@ -225,7 +225,8 @@ A short real excerpt (a fight of 5 v 5), reading the first columns of each row:
 
 ### 7.3 Event types
 `type` indexes `match_started.combat_event_types` (`Spawn, Move, Attack, Damage, Death, SpellCast, ShieldApplied, ShieldEnded, StatusApplied, StatusEnded, ManaChanged, Heal, TraitActivated,
-Teleport, SpellInterrupted, Overtime`). Columns each type uses (the rest are 0):
+Teleport, SpellInterrupted, Overtime`, then the v2 engine's `UnitOut, UnitReturn, Revive, MaxHpChanged, AreaEffect, ZoneMarked, TrapPlaced,
+PassiveTriggered, Rally, StatSteal, Grow`). Columns each type uses (the rest are 0):
 
 | type | columns and meaning |
 |---|---|
@@ -245,6 +246,17 @@ Teleport, SpellInterrupted, Overtime`). Columns each type uses (the rest are 0):
 | **13 Teleport** | `unit`, `from` -> `to`: it is at `to` from this tick on. `subtype` 0 = a blink / dash / leap of its own, 1 = displaced by someone else (a pull or a knock-back: slide it). **`subtype` 2 = an assist blink (Sept. 2026, Sola's "Blade Brothers"): presentation only: the unit blinks to `to` (next to `other`, the enemy it strikes), hits, and is back on `from` at once; its position does NOT change** |
 | **14 SpellInterrupted** | `unit`, `ability`: its channel was broken |
 | **15 Overtime** | no unit. See 7.6 |
+| **16 UnitOut** | `unit` leaves the board (hide it, it is untouchable); `subtype` 0 = banished, 1 = piloting |
+| **17 UnitReturn** | `unit` comes back at `to` |
+| **18 Revive** | `unit` stands up again with `hp_after` |
+| **19 MaxHpChanged** | `unit`'s max HP is now `amount`, HP `hp_after` |
+| **20 AreaEffect** | `unit` (caster), `to` = centre, `size` = radius in hexes, `subtype` = what (0 spell, 1 burst, 2 trap, 3 jet, 4 pulse, 5 detonate, 6 supernova, 7 invention), `ability` = the caster's champion |
+| **21 ZoneMarked** | `unit` marks a circle at `to` (`size` hexes) that lands in `duration` ticks |
+| **22 TrapPlaced** | `unit` sets a trap at `to`: armed in `amount` ticks, gone in `duration` ticks |
+| **23 PassiveTriggered** | `unit`'s passive fired; `subtype` = which (`V2Passive` in `include/w2f/V2Combat.h`), `amount` = the Fickle roll 0..5 |
+| **24 Rally** | `team`'s Helios Rally number `amount` |
+| **25 StatSteal** | `other` steals `amount` of a stat from `unit`; `subtype` 0 AD, 1 armor, 2 MR, 3 mana |
+| **26 Grow** | `unit` earned `amount` permanent max HP |
 
 `flags` on a Damage row (`catalog.enums.damage_flags`): 1 crit, 2 damage-over-time tick, 4 dealt by an ability, 8 basic attack, 16 a caster's last cast as it died, 32 redirected (a tethered share),
 64 caused by an item / synergy reaction, 128 summon.

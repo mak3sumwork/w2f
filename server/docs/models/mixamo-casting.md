@@ -404,6 +404,6 @@ use `height` instead.
 | 9111 | Omnilium Blossom | Ch22 (duplicate) at 1.2 m | pink-white, petal crown, Omnilium orb |
 | 9112 | Omnilium Protector | Paladin (duplicate) | mossy metal, Omnilium glow, tower shield, leaf crown |
 
-Viewer: the `07-trait-system-v2` sample fight; a pilot is hidden while it has `Piloting`; new cast recipes in `W2FFx.cpp` (shred_volley, overdrive, barkskin,
+Viewer: the `07-nature-vs-hexagon` sample fight; a pilot is hidden while it has `Piloting`; new cast recipes in `W2FFx.cpp` (shred_volley, overdrive, barkskin,
 bramble_shot, thornwhirl, verdant_bloom, uproot, weeping_grove, starseed, pounce, heart_of_forest, bulwark_roar, void_torrent, void_maw) and Cyla's
 Rocketbox rockets (hit `rocket`).

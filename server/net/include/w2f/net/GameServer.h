@@ -28,6 +28,10 @@
 #include "w2f/Trait.h"
 #include "w2f/net/Protocol.h"
 
+namespace w2f::v2 {
+struct Data;
+}
+
 namespace w2f::net {
 
 using ConnectionId = std::uint64_t;
@@ -57,6 +61,7 @@ struct GameData {
     const EncounterDatabase* encounters = nullptr;   // optional (no PvE data: PvE rounds are rounds nobody fights)
     const MotherNatureDatabase* motherNature = nullptr;   // optional (no data: no gift rounds; every round has its shop)
     const TextTable* text = nullptr;             // optional display text; sent in the `catalog` message
+    const v2::Data* v2 = nullptr;                // set: fights run on the v2 engine (V2Combat.h); `champions` etc. come from BuildV2Catalog
     GameConfig config;
 };
 
