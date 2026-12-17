@@ -122,6 +122,10 @@ add_executable(w2f_server tools/w2f_server.cpp)
 target_link_libraries(w2f_server PRIVATE w2f_net)
 w2f_data_defs(w2f_server)
 
+# The v2 engine against the Luau engine it was ported from (tests/data/v2_parity).
+add_executable(w2f_v2_parity tests/v2_parity.cpp)
+target_link_libraries(w2f_v2_parity PRIVATE w2f_engine)
+
 # The bulk match simulator behind the balance passes (docs/balance.md).
 add_executable(w2f_balance tools/balance_sim.cpp)
 target_link_libraries(w2f_balance PRIVATE w2f_engine)
@@ -132,4 +136,5 @@ add_test(NAME isolation
          COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_isolation.cmake)
 add_test(NAME engine COMMAND w2f_tests)
 add_test(NAME net COMMAND w2f_net_tests)
+add_test(NAME v2_parity COMMAND w2f_v2_parity ${CMAKE_CURRENT_SOURCE_DIR}/data/v2 ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/v2_parity)
 add_test(NAME balance_smoke COMMAND w2f_balance --matches 2)   # the tool runs and reads the production data

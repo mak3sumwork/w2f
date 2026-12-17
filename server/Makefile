@@ -21,9 +21,10 @@ DEMO     := build/w2f_demo
 SERVER   := build/w2f_server
 BALANCE  := build/w2f_balance
 RECORD   := build/w2f_record_fights
+V2PARITY := build/w2f_v2_parity
 
-.PHONY: all test test-quiet test-engine test-net check-isolation demo server server-release balance ladder golden sample-fights blockouts crafted clean
-all: $(TEST) $(NET_TEST) $(DEMO) $(SERVER)
+.PHONY: all test test-quiet test-engine test-net test-v2 check-isolation demo server server-release balance ladder golden sample-fights blockouts crafted clean
+all: $(TEST) $(NET_TEST) $(V2PARITY) $(DEMO) $(SERVER)
 
 build/engine/%.o: src/%.cpp $(HDR)
 	@mkdir -p build/engine
@@ -36,6 +37,13 @@ build/net/%.o: net/src/%.cpp $(HDR)
 # The engine's own tests link ONLY the engine objects: if the engine ever needed the network layer, this would stop linking.
 $(TEST): $(ENGINE_OBJ) tests/tests.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) $(ENGINE_INC) $(TEST_INC) $(DEFINES) tests/tests.cpp $(ENGINE_OBJ) -o $@
+
+# The v2 engine against the Luau engine it was ported from: tests/data/v2_parity = 300 random fights (setups + one hash per fight).
+# Full text diff: `lune run tools/parity_dump <dir> [fights]` in ~/W2F/w2f-roblox, then ./build/w2f_v2_parity data/v2 <dir>.
+$(V2PARITY): $(ENGINE_OBJ) tests/v2_parity.cpp $(HDR)
+	$(CXX) $(CXXFLAGS) $(ENGINE_INC) tests/v2_parity.cpp $(ENGINE_OBJ) -o $@
+test-v2: $(V2PARITY)
+	./$(V2PARITY) data/v2 tests/data/v2_parity
 
 $(NET_TEST): $(ENGINE_OBJ) $(NET_OBJ) net/tests/net_tests.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) -pthread $(NET_INC) $(TEST_INC) $(DEFINES) net/tests/net_tests.cpp $(NET_OBJ) $(ENGINE_OBJ) -o $@
@@ -62,18 +70,19 @@ golden: $(TEST)
 test-net: $(NET_TEST)
 	./$(NET_TEST)
 
-test: test-engine test-net
+test: test-engine test-net test-v2
 
 # Quiet: build, run both suites in parallel, print only warnings / errors / FAIL lines and one summary line. Full log: build/test.log
 test-quiet:
 	@mkdir -p build
-	@$(MAKE) -s check-isolation $(TEST) $(NET_TEST) > build/test.log 2>&1 || { grep -E 'warning|error|isolation' build/test.log | head -20; echo "BUILD FAILED (see server/build/test.log)"; exit 1; }
+	@$(MAKE) -s check-isolation $(TEST) $(NET_TEST) $(V2PARITY) > build/test.log 2>&1 || { grep -E 'warning|error|isolation' build/test.log | head -20; echo "BUILD FAILED (see server/build/test.log)"; exit 1; }
 	@if grep -q 'warning:' build/test.log; then grep -E 'warning:' build/test.log | head -10; echo "WARNINGS: zero-warning rule broken (see server/build/test.log)"; exit 1; fi
-	@( ./$(TEST) > build/test-engine.log 2>&1; echo $$? > build/test-engine.rc ) & ( ./$(NET_TEST) > build/test-net.log 2>&1; echo $$? > build/test-net.rc ) & wait
-	@cat build/test-engine.log build/test-net.log >> build/test.log
+	@( ./$(TEST) > build/test-engine.log 2>&1; echo $$? > build/test-engine.rc ) & ( ./$(NET_TEST) > build/test-net.log 2>&1; echo $$? > build/test-net.rc ) & ( ./$(V2PARITY) data/v2 tests/data/v2_parity > build/test-v2.log 2>&1; echo $$? > build/test-v2.rc ) & wait
+	@cat build/test-engine.log build/test-net.log build/test-v2.log >> build/test.log
+	@grep -E 'differs|Sanitizer|runtime error' build/test-v2.log | head -10 || true
 	@grep -E 'FAIL|Sanitizer|runtime error' build/test-engine.log build/test-net.log | head -20 || true
-	@e=$$(grep -E 'checks, ' build/test-engine.log | tail -1); n=$$(grep -E 'checks, ' build/test-net.log | tail -1); \
-	 if [ "$$(cat build/test-engine.rc)" = 0 ] && [ "$$(cat build/test-net.rc)" = 0 ]; then echo "TESTS OK  engine: $$e | net: $$n"; else echo "TESTS FAILED  engine: $${e:-crashed} | net: $${n:-crashed}"; exit 1; fi
+	@e=$$(grep -E 'checks, ' build/test-engine.log | tail -1); n=$$(grep -E 'checks, ' build/test-net.log | tail -1); v=$$(grep -E 'v2 parity' build/test-v2.log | tail -1); \
+	 if [ "$$(cat build/test-engine.rc)" = 0 ] && [ "$$(cat build/test-net.rc)" = 0 ] && [ "$$(cat build/test-v2.rc)" = 0 ]; then echo "TESTS OK  engine: $$e | net: $$n | $$v"; else echo "TESTS FAILED  engine: $${e:-crashed} | net: $${n:-crashed} | $${v:-v2 parity crashed}"; exit 1; fi
 
 server: $(SERVER)
 
