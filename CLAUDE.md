@@ -2,7 +2,7 @@
 
 # CLAUDE.md — W2F
 
-W2F = headless, deterministic, integer-only C++17 authoritative server for a TFT-style auto battler; Unreal Engine 5 is only a "dumb viewer".
+W2F = headless, deterministic, integer-only C++17 authoritative server for an auto battler; Unreal Engine 5 is only a "dumb viewer".
 Repo `github.com/mak3sumwork/w2f`, branch `main`. Design source: `W2F_GameDesignDocument.md`.
 
 **Plan: `docs/ROADMAP.md`. Current task: `NEXT.md`. Ideas and bugs: `BACKLOG.md`.** Old status, full command table, game-loop rules and

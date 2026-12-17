@@ -45,7 +45,7 @@ Fit: **good**. Dark full plate and a great helm, exactly the splash art's cursed
 - **Passive, Undying Shell (large permanent shield, cannot be healed):** a ghostly green shell shimmer on the armour whenever the shield is up, fading as it depletes. A small pulse of green soul particles flows *into* him on every attack (shield restored). Heals on him do not show, because he cannot be healed.
 - **Ability, Soul Rend (damage + permanently steals AD and Armor):** "Great Sword Slash" or "Great Sword High Spin Attack". Effect: a green wisp is torn out of the target and flies into Soul. Each steal grows his green glow a step, stacking for the rest of the fight.
 
-### 9015 Vex: Phaisa assassin (1-cost Damage, Phaisa + Assassin) → **Arissa**
+### 9015 Ravik: Phaisa assassin (1-cost Damage, Phaisa + Assassin) → **Arissa**
 Fit: **good**. Hood, cloak, lean rogue silhouette, the splash art's shadow assassin.
 - **Model work:** recolour to black and purple (Phaisa). Purple emissive eyes under the hood. **Twin curved daggers** on both hands (Blender: short sickle blades). A trailing purple smoke ribbon on the cloak (particles).
 - **Ability, Cull (blink to the lowest-HP enemy + strike):** hide the model, show a purple smoke puff at the old spot and a fresh one next to the target (the `Teleport` row), then "Sword And Shield Slash" / "Stabbing" with a purple slash arc. An Assassin crit shows a bigger number and a screen flash.
@@ -107,7 +107,7 @@ Fit: **ok**. A clean future-tech woman. The "Arm" has to be built.
 - **Passive (attacks deal damage over 1 s; casts on death):** a cyan beam that lingers 1 s per attack. On death she plays the cast before her death clip.
 - **Ability, Temporal Stun (magic damage, stun scales with recent damage, adjacent enemies stunned):** "Standing 1H Magic Attack 01" with the gauntlet. A clock-face or hex glyph freezes over the target, and grey time-freeze on the adjacent ones for 60% of the duration.
 
-### 9008 Astra: Starbound Tether (1-cost Damage, Najmi, range 3) → **Pirate** (P. Konstantinov)
+### 9008 Mira: Starbound Tether (1-cost Damage, Najmi, range 3) → **Pirate** (P. Konstantinov)
 Fit: **ok**. Hooded, cloaked, a mysterious and graceful mystic.
 - **Model work:** recolour the cloak to starfield navy with star specks. A small halo and gem on the forehead (recipe). Use the **Najmi star material** so she clearly matches Vega.
 - **Ability (tether to the top-damage ally, 30% of that ally's damage redirected to her, +attack speed):** "Standing 1H Magic Attack 02". A glowing star-rope beam between her and the ally for 5 s, with a speed swirl on the ally's arms.
@@ -200,7 +200,7 @@ Unused spares: Ch10, Ch11, Ch20, Ch22, Ch33, Ch34 (the green leaf elf, a candida
 
 - **Scale:** most FBX are 1.7-2.4 m. **Dreyar is in cm (17 m), Medea is 0.165 m and Pirate is 0.647 m**: the import script normalises each model to a target height per champion.
 - **Skeletons:** every model uses `mixamorig`. Most have 65 bones, but some add hair, cloth or cape bones (Exo 112, Ganfaul and Vampire 99, Warrok 81, Demon 79). Import the first character as the base skeleton and merge the rest into it; UE adds the missing bones. Otherwise keep a skeleton per model and use a shared IK Retargeter. Both work. Merging keeps one animation set without retargeting.
-- **Polycount:** the Mixamo originals go up to 59k triangles (the `Ch*_nonPBR` ones have 4096² textures and 25-59k triangles). TFT standard is ≤ 8k per champion, so generate LODs in UE (LOD0 ~15k is fine at our camera distance on Mac; reduce later for mobile). Downscale the textures to 2048.
+- **Polycount:** the Mixamo originals go up to 59k triangles (the `Ch*_nonPBR` ones have 4096² textures and 25-59k triangles). Our standard is ≤ 8k per champion, so generate LODs in UE (LOD0 ~15k is fine at our camera distance on Mac; reduce later for mobile). Downscale the textures to 2048.
 - **Animations still needed** (download "Without Skin", 30 fps, "In Place"): idle, run, death, hit, victory, plus the attack and cast clips named above. Grouped into a shared library: sword-and-shield slash + block, great-sword slash + spin, dual-dagger stab, punch (mutant punch), bow draw + shoot, rifle aim + shoot, 1H magic attack, 2H magic attack, casting loop (channel), battlecry/roar, jump attack, tackle/charge, zombie attack, getting up. About 20 clips cover all 30 heroes.
 
 ---
@@ -238,14 +238,14 @@ Unused spares: Ch10, Ch11, Ch20, Ch22, Ch33, Ch34 (the green leaf elf, a candida
 | 9005 Faire | magic | `atk_magic2` | `cast_1h_kneel` | mech gauntlet |
 | 9006 Les | mutant | `atk_swipe` | `cast_roar` | – (crystal glow) |
 | 9007 Lum | mutant | `atk_punch` | `cast_slam` | crown |
-| 9008 Astra | magic | `atk_magic` | `cast_1h` | halo, star staff |
+| 9008 Mira | magic | `atk_magic` | `cast_1h` | halo, star staff |
 | 9009 Lunis | fight | `atk_slash` | `cast_sweep` | moon blade |
 | 9010 Soul | sword | `atk_heavy` | `cast_rend` | rusty greatsword |
 | 9011 Myna | magic | `atk_magic2` | `cast_2h` | crescent staff |
 | 9012 Vega | magic | `atk_magic` | `cast_channel` | star staff |
 | 9013 Ignis | sword | `atk_slash` | `cast_powerup` | sword, round shield |
 | 9014 Pyra | bow | `atk_bow` | `cast_arrow` | (her own bow) |
-| 9015 Vex | fight | `atk_stab` | `cast_daggers` | twin daggers |
+| 9015 Ravik | fight | `atk_stab` | `cast_daggers` | twin daggers |
 | 9016 Null | magic | `atk_magic` | `cast_2h_push` | void orb |
 | 9017 Bone | zombie | `atk_zombie` | `cast_headbutt` | bone club |
 | 9018 Rot | mutant | `atk_swipe` | `cast_roar` | – (toxic glow) |
@@ -297,14 +297,14 @@ The player is `UW2FFx` (`Source/work2fightgame/W2FFx.*`): pooled mesh components
   | Faire | clock glyph over the target |
   | Les | Omnilium crystals around him during Wall Mode |
   | Lum | shock rings running behind the target |
-  | Astra | star flare |
+  | Mira | star flare |
   | Lunis | one wide crescent across the cone |
   | Soul | heavy blow, and a soul wisp flies back to him |
   | Myna | tidal pool, water spears on the struck enemy |
   | Vega | channel crown and orbiting stars; a star falls on every strike; a board-wide nova if the channel completes (it fades if she is interrupted) |
   | Ignis | ember swirl |
   | Pyra | flaming arrow through the target, burning line |
-  | Vex | X-slash |
+  | Ravik | X-slash |
   | Null | black hole |
   | Bone | bone-cracking smash |
   | Rot | toxic glob and splash |
@@ -329,7 +329,7 @@ The player is `UW2FFx` (`Source/work2fightgame/W2FFx.*`): pooled mesh components
     - Root: spikes at the feet.
     - Knock-up: the unit actually rises; that lift is done by the arena.
     - Blind: a dark orb over the head.
-    - Tether: a beam, which is Astra's link.
+    - Tether: a beam, which is Mira's link.
     - Attack-speed buff: a swirl, which is Kryx's frenzy.
     - Empowered attack: orbiting charges.
     - Untargetable / aggro drop: a shimmer.
@@ -344,7 +344,7 @@ The player is `UW2FFx` (`Source/work2fightgame/W2FFx.*`): pooled mesh components
   - Dev flags: `-w2ffight=N -w2fshotticks=t1,t2,... -w2ffocusseq=id1,id2,...` take a close-up screenshot of a given champion at given fight ticks.
   - I reviewed all 30 abilities and the basic attacks this way. Colours and shapes read correctly, and the screenshots were taken on the Mac, not in a playtest.
 
-### Polish pass (2026-09-25, "TFT feel")
+### Polish pass (2026-09-25)
 - **Soft sprites:** 8 procedural textures from `build_fx_meshes.py`: glow, spark, ring, shock, smoke, streak, flare and rune circle. They are drawn as camera-facing (or flat) quads by instanced components, with colour and alpha per instance. There is an additive material `M_W2FSprite` and a tinted one, `M_W2FSpriteTint`, which keeps the hue on the sand.
 - **Particles:**
   - sparks with velocity, gravity, drag and stretch along the motion,
@@ -355,7 +355,7 @@ The player is `UW2FFx` (`Source/work2fightgame/W2FFx.*`): pooled mesh components
 - **Impacts:** every burst is now a soft bloom, a white-hot core, a spark spray and a shock ring. Big bursts also light up the ground and the units with a short point-light flash (a pool of up to 12 lights).
 - **Hit flash:** heroes blink white for a moment when struck. The `Flash` / `FlashColour` parameters of `M_CraftedPBR` are rebuilt with `tools/unreal/rebuild_materials.py`.
 - **Camera shake:** on the heavy hitters (Lum's punch, Umbra's eclipse, Les' wall, Raa's leap, Flare's sunbeam and so on).
-- **Honest limit:** this is still procedural. TFT's hand-painted flipbooks, stylised meshes and per-champion sound design need an artist. The system is ready for them: swap a texture, or add a recipe in `W2FFx.cpp` / a line in `fx.json`.
+- **Honest limit:** this is still procedural. hand-painted flipbooks, stylised meshes and per-champion sound design need an artist. The system is ready for them: swap a texture, or add a recipe in `W2FFx.cpp` / a line in `fx.json`.
 
 ---
 
@@ -366,7 +366,7 @@ The player is `UW2FFx` (`Source/work2fightgame/W2FFx.*`): pooled mesh components
 | 9032 | Tide (Selini bruiser) | Brute | sword | `atk_punch` / `cast_powerup` | water shield (+ his own axe) |
 | 9033 | Sunna (Helios support) | Lola | magic | `atk_magic` / `cast_1h` | sun staff, halo |
 | 9034 | Kael (Helios bruiser) | exo_red (gold swap) | sword | `atk_heavy` / `cast_slam` | sun-hammer (new `hammer` prop) |
-| 9035 | Aphel (Selini marksman) | Ch47 (moon-blue swap) | bow | `atk_bow` / `cast_arrow` | moon bow, crescent |
+| 9035 | unit 9035 (Selini marksman) | Ch47 (moon-blue swap) | bow | `atk_bow` / `cast_arrow` | moon bow, crescent |
 | 9036 | Sola (Selini assassin) | Ch45 | fight | `atk_slash` / `cast_combo` (new clip: Standing Melee Combo Attack Ver. 3) | moon blade + dagger |
 | 9037 | Morrah (Phaisa mage) | Ch39 (void tint) | magic | `atk_magic2` / `cast_area` | void orb staff |
 | 9038 | Aureon (Helios 5-cost) | Ch20 (gold swap) | magic | `atk_magic` / `cast_area` | sun staff, crown, halo. Weakest match: replace first |
@@ -389,16 +389,16 @@ use `height` instead.
 | 9045 | Hexa (mech) | Ch11 (hazmat) at 2.6 m | gunmetal, cyan glow, two gauntlets, mech backpack, shoulder rocket |
 | 9046 | Moss | Parasite | moss tint, bark pauldrons, bark round shield |
 | 9047 | Thorn | Zombiegirl | bark tint, green bow, leaf crown |
-| 9048 | Briar | Yaku | thorn sword + dagger, bark pauldron |
+| 9048 | Gorse | Yaku | thorn sword + dagger, bark pauldron |
 | 9049 | Fern | Ch22 | green, flower staff, leaf crown |
 | 9050 | Oakheart | Ch10 at 2.4 m | bark, antlers, club |
 | 9051 | Willow | Eve (duplicate) | willow green, leaf staff, leaf crown |
 | 9052 | Sylva | Erika Archer (duplicate) | forest recolour, starlit bow, halo, leaf crown |
-| 9053 | Talon | copzombie | feral bark tint, glowing claws, small antlers |
+| 9053 | unit 9053 | copzombie | feral bark tint, glowing claws, small antlers |
 | 9054 | Yggra | Warrok (duplicate) at 2.9 m | bark, canopy + antlers, bark pauldrons |
-| 9041 | Rift Herald | Mutant (duplicate) | void purple, horns |
+| 9041 | Vyolith | Mutant (duplicate) | void purple, horns |
 | 9043 | Phaisa Queen | Demon (duplicate) at 3.0 m | void purple, crown, claws |
-| 9042 | Baron Nashor | Parasite (second copy) at 3.1 m | void purple, great horns |
+| 9042 | the Phaisa boss | Parasite (second copy) at 3.1 m | void purple, great horns |
 | 9044 | Invention | Exo Gray (duplicate) at 1.5 m | gold metal, backpack, halo, rocket |
 | 9110 | Stonebark Tree | Pumpkinhulk (duplicate) | bark, canopy, antler branches |
 | 9111 | Omnilium Blossom | Ch22 (duplicate) at 1.2 m | pink-white, petal crown, Omnilium orb |
@@ -406,4 +406,4 @@ use `height` instead.
 
 Viewer: the `07-trait-system-v2` sample fight; a pilot is hidden while it has `Piloting`; new cast recipes in `W2FFx.cpp` (shred_volley, overdrive, barkskin,
 bramble_shot, thornwhirl, verdant_bloom, uproot, weeping_grove, starseed, pounce, heart_of_forest, bulwark_roar, void_torrent, void_maw) and Cyla's
-Fishbones rockets (hit `rocket`).
+Rocketbox rockets (hit `rocket`).

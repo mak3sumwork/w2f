@@ -70,7 +70,7 @@ each run **re-resolves its targets** — Vega's eight pulses each pick a new ran
 
 **target**:
 * `"Self"`, `"CurrentTarget"`, `"AlliesInStartLine"` (allies that began the fight in the team's busiest row; a tie goes to the row nearest the middle),
-  `"LowestHpAlly"` (least current HP, the caster included), `"HighestDamageAlly"` (the ally — never the caster — that dealt the most damage recently — Astra's "highest DPS"; ties go to
+  `"LowestHpAlly"` (least current HP, the caster included), `"HighestDamageAlly"` (the ally — never the caster — that dealt the most damage recently — Mira's "highest DPS"; ties go to
   the higher attack damage, then the lower unit id; long form `{ "mode": "HighestDamageAlly", "windowSeconds": 5 }` sets the look-back window), `"RandomEnemy"` (uniform,
   from the fight's own seeded generator, so replays agree);
 * `{ "mode": "AreaAroundTarget" | "AreaAroundSelf", "radius": N, "includeCenter": true|false, "side": "Enemies"|"Allies"|"All", "count": N }`
@@ -87,10 +87,10 @@ Enemies that are **Untargetable** are never picked by any of these, area effects
 
 | type | keys |
 |---|---|
-| `Damage` | `damageType` (`Physical`/`Magic`/`True`), `amount`, `multiplierPercent` (default 100), `armorPenPercent` (ignores that % of the victim's armor / magic resist), `canCrit`, `onKill` (statuses the **caster** gains if this damage kills: `[ { "status": "AggroDrop", "durationSeconds": 1.5 } ]`, same keys as a `Status` effect), `bounceOnCritPercent` (a critical hit also strikes the victim's nearest other enemy for this % of it — Aphel) |
+| `Damage` | `damageType` (`Physical`/`Magic`/`True`), `amount`, `multiplierPercent` (default 100), `armorPenPercent` (ignores that % of the victim's armor / magic resist), `canCrit`, `onKill` (statuses the **caster** gains if this damage kills: `[ { "status": "AggroDrop", "durationSeconds": 1.5 } ]`, same keys as a `Status` effect), `bounceOnCritPercent` (a critical hit also strikes the victim's nearest other enemy for this % of it — unit 9035) |
 | `AllyStrike` | `champion` (the ally's champion id), `percentOfAllyAttackDamage` (per the ALLY's star), `damageType` (default Physical), `canCrit` (default true): the living ally of that champion on the caster's team (highest star, then lowest unit id) strikes each target for that % of its own attack damage; it is the attacker (its crit, its damage dealt). Shown as a `Teleport` event with `subtype` 2 (a blink in and back — presentation only, it keeps its hex). No such ally = nothing. Sola's Blade Brothers with Lunis |
 | `Shield` | `amount`, a duration **or** `"permanent": true`, `damageReductionPercent` (per star; also cuts damage taken while the shield holds), `cap` (a permanent shield can be refilled by later shield effects, never above this total) |
-| `Teleport` | `destination` (`BehindFarthestEnemy` / `BehindClosestEnemy` / `NextToLowestHpEnemy` / `NextToHighestHpEnemy` / `BehindCurrentTarget`); target must be `Self`. Lands on a free hex next to that enemy, on the side away from where it started; stays put if nothing is free. The first two leave the unit without a target; the others make that enemy its target (Vex, Raa, Bit) |
+| `Teleport` | `destination` (`BehindFarthestEnemy` / `BehindClosestEnemy` / `NextToLowestHpEnemy` / `NextToHighestHpEnemy` / `BehindCurrentTarget`); target must be `Self`. Lands on a free hex next to that enemy, on the side away from where it started; stays put if nothing is free. The first two leave the unit without a target; the others make that enemy its target (Ravik, Raa, Bit) |
 | `Displace` | `direction` (`Toward` / `Away` from the caster, or `TowardAreaCenter`: toward the centre the same effect's area target picked — Morrah's rift), `hexes` (1-8, default 1): slides each target in a straight line and stops at the first blocked or off-board hex (Null's pull, Orion's knock-back). Reported as a `Teleport` event with `subtype` 1 |
 | `Status` | `status`, `percent` (per star, signed; not for Stun/Root/Knockup/CcImmunity), a duration **or** `"permanent": true`, `multiplierPercent` (scales the duration), `"stacking": "add"\|"refresh"`, and `value` (BonusAttackDamage only) |
 | `DoT` | `damageType`, `amount`, `amountIsTotal` (amount is the total over the duration, split evenly), a duration, `intervalSeconds`/`intervalTicks`, `stackBonusPercent`, `healPercent` (a drain: the caster heals this % of the damage each tick actually deals — Lich), `"visual"`: `"Burn"` (default), `"Poison"`, `"Bleed"` or `"Drain"` (what a viewer shows; it tags the effect's status and each of its damage ticks), `"refreshes": true` (applying it again while a burn from the same ability runs on the victim, from anyone, REPLACES it — one burn at a time, and it keeps its tick rhythm so a fast attacker cannot re-light it before it ever ticks; exclusive with `stackBonusPercent` — Helios) |
@@ -302,9 +302,9 @@ A server started without the file still runs (the catalog then has no `text`).
 
 Champions:
 * `"plant": true` — a Nature plant: granted by the trait's breakpoint (`plants`), never in the pool, never on the bench, cannot be sold or equipped, takes no board slot (`teamSlots` 0).
-* `"special": true` (+ optional `"price"`) — owned like a champion but never in the pool: given by a trait (`grantUnit`, the Rift Herald) or offered in the shop (`queen`).
+* `"special": true` (+ optional `"price"`) — owned like a champion but never in the pool: given by a trait (`grantUnit`, Vyolith) or offered in the shop (`queen`).
 * `"teamSlots"` (0..2) — board slots the unit takes (the Phaisa Queen: 2). `"stationary": true` — never walks or basic-attacks unless it has the `Awakened` status.
-* `"unlock": { "trait": "Hexagon", "starLevel": 7, "playerLevel": 8 }` (demo 1.1) — an UNLOCKABLE champion, like TFT's T-Hex: its copies are in the pool but no shop, drop or gift hands
+* `"unlock": { "trait": "Hexagon", "starLevel": 7, "playerLevel": 8 }` (demo 1.1) — an UNLOCKABLE champion: its copies are in the pool but no shop, drop or gift hands
   them out until a player's board adds up to `starLevel` star levels of `trait` units while the player is level `playerLevel` or higher; from then on it may appear in THAT player's shop
   (`PlayerState` remembers the unlock; `champion_unlocked` message, `state.traits.unlocked`).
 * `"pilot": { "hpPercent": 80, "bonuses": [ { "traits": [...], "effects": [...] } ] }` — Hexa: the ally on the hex directly behind it climbs in at the start of combat (status

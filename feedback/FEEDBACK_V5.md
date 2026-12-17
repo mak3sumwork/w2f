@@ -10,7 +10,7 @@ The changes made in answer are listed in `updates/update-1.5.md`.
 ## Questions asked, and the answers
 * Where does the game server run for the app? **Online server only** (the app connects to one server; no server inside the app).
 * How do players log in? **Username + password** (a login screen; passwords stored hashed on the server).
-* Which matches change the rank? **A new Ranked queue** (TFT-style tiers, LP by placement; Solo vs AI and Normal stay unranked; AI fills empty seats).
+* Which matches change the rank? **A new Ranked queue** (tiers, LP by placement; Solo vs AI and Normal stay unranked; AI fills empty seats).
 
 ## Read as
 1. The game client: accounts (register / log in with a password), **Profile** (rank, stats, **match history**), **Friends** (add by username, requests, online / in-match status), **Collection** (champions, traits, items) -- finished, no "coming soon" pages.

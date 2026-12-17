@@ -136,5 +136,5 @@ add_test(NAME isolation
          COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_isolation.cmake)
 add_test(NAME engine COMMAND w2f_tests)
 add_test(NAME net COMMAND w2f_net_tests)
-add_test(NAME v2_parity COMMAND w2f_v2_parity ${CMAKE_CURRENT_SOURCE_DIR}/data/v2 ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/v2_parity)
+add_test(NAME v2_parity COMMAND w2f_v2_parity ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/v2_parity/data ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/v2_parity)
 add_test(NAME balance_smoke COMMAND w2f_balance --matches 2)   # the tool runs and reads the production data

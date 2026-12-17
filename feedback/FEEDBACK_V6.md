@@ -1,13 +1,13 @@
 # FEEDBACK V6
 
-The designer's requests after W2F DEMO 1.5.1, 2026-09-28 (a brainstorm: traits and champions compared with TFT, packaging, a client overhaul). Kept word for word below,
+The designer's requests after W2F DEMO 1.5.1, 2026-09-28 (a brainstorm: traits and champions compared with a big reference roster, packaging, a client overhaul). Kept word for word below,
 with the answers given along the way. The changes made in answer are listed in `updates/update-1.6.md`.
 
 ## As written
 
-> lets brainstorm. How our traits and champs are right now ? we have like 50 but in tft theres like 60 right. compare the traits and champs and lets see if we have any problems with that. and then i think we should package the client for mac and the game starts like that yk. if we have problems with traits or champions like is it enoguh we work on it if not we going to balance
+> lets brainstorm. How our traits and champs are right now ? we have like 50, a big roster has like 60. compare the traits and champs and lets see if we have any problems with that. and then i think we should package the client for mac and the game starts like that yk. if we have problems with traits or champions like is it enoguh we work on it if not we going to balance
 
-> breakpoints makes sense because thet are prismatic and shouldnt be easy to go them normally. when you give an emblem the board becomes powerful thats why only emblems work. coregon needing 2 emblems are really balanced cause at 8 its really powerfull trait. idk about omnilium but protector made only for them. they are duos yk like i thought it would be good for najimi + 2 units like those type of boards its a good option . let me know ur opinions. we need tanks yeah kinda.check tft's traits and check what we need really
+> breakpoints makes sense because thet are prismatic and shouldnt be easy to go them normally. when you give an emblem the board becomes powerful thats why only emblems work. coregon needing 2 emblems are really balanced cause at 8 its really powerfull trait. idk about omnilium but protector made only for them. they are duos yk like i thought it would be good for najimi + 2 units like those type of boards its a good option . let me know ur opinions. we need tanks yeah kinda.check other games's traits and check what we need really
 
 > i approve . while packaging the mac app are we packaging the game or client ? how does that work. and we need client overhaul to lets talk about that too
 

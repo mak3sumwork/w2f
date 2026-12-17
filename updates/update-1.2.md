@@ -1,6 +1,6 @@
 # W2F DEMO 1.2 (2026-09-26)
 
-The answer to FEEDBACK V2 (`feedback/FEEDBACK_V2.md`): the first step of the League-style game client. You start on a client screen, press Play, queue, get into a match,
+The answer to FEEDBACK V2 (`feedback/FEEDBACK_V2.md`): the first step of the full game client. You start on a client screen, press Play, queue, get into a match,
 and come back to the client when it is over.
 Server tests: 6,359 engine + 1,972 network checks green, also with `-Werror -fno-exceptions -fno-rtti` (sanitizers on). "Screenshot" = seen in the running game by the developer;
 things that need a real mouse are marked **to test by hand**.
@@ -23,7 +23,7 @@ things that need a real mouse are marked **to test by hand**.
 * The browser client (`client/index.html`) got a "Find match (vs AI)" button for the queue server.
 
 ## The client (Unreal project)
-* New `W2FClient.h/.cpp` (Slate): a League-style **top bar** (PLAY button, W2F, HOME / PLAY / COLLECTION / PROFILE, online players + running matches), a **home** page with a rotating
+* New `W2FClient.h/.cpp` (Slate): a **top bar** (PLAY button, W2F, HOME / PLAY / COLLECTION / PROFILE, online players + running matches), a **home** page with a rotating
   splash-art background, a **play** page (Solo vs AI / Normal cards, FIND MATCH), a **queue** timer with Cancel, a **MATCH FOUND** banner, an **offline** screen with RECONNECT, and a
   **return to client** button after you are eliminated or the match ends.
 * Collection and Profile are "coming soon" placeholders (they need accounts / saved data on the server first).

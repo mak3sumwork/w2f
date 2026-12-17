@@ -39,11 +39,12 @@ $(TEST): $(ENGINE_OBJ) tests/tests.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) $(ENGINE_INC) $(TEST_INC) $(DEFINES) tests/tests.cpp $(ENGINE_OBJ) -o $@
 
 # The v2 engine against the Luau engine it was ported from: tests/data/v2_parity = 300 random fights (setups + one hash per fight).
-# Full text diff: `lune run tools/parity_dump <dir> [fights]` in ~/W2F/w2f-roblox, then ./build/w2f_v2_parity data/v2 <dir>.
+# Full text diff: `lune run tools/parity_dump <dir> [fights]` in ~/W2F/w2f-roblox, then ./build/w2f_v2_parity tests/data/v2_parity/data <dir>.
+# The fixture has its OWN frozen data (the data the Luau engine ran); data/v2 = production and may change.
 $(V2PARITY): $(ENGINE_OBJ) tests/v2_parity.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) $(ENGINE_INC) tests/v2_parity.cpp $(ENGINE_OBJ) -o $@
 test-v2: $(V2PARITY)
-	./$(V2PARITY) data/v2 tests/data/v2_parity
+	./$(V2PARITY) tests/data/v2_parity/data tests/data/v2_parity
 
 $(NET_TEST): $(ENGINE_OBJ) $(NET_OBJ) net/tests/net_tests.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) -pthread $(NET_INC) $(TEST_INC) $(DEFINES) net/tests/net_tests.cpp $(NET_OBJ) $(ENGINE_OBJ) -o $@
@@ -77,7 +78,7 @@ test-quiet:
 	@mkdir -p build
 	@$(MAKE) -s check-isolation $(TEST) $(NET_TEST) $(V2PARITY) > build/test.log 2>&1 || { grep -E 'warning|error|isolation' build/test.log | head -20; echo "BUILD FAILED (see server/build/test.log)"; exit 1; }
 	@if grep -q 'warning:' build/test.log; then grep -E 'warning:' build/test.log | head -10; echo "WARNINGS: zero-warning rule broken (see server/build/test.log)"; exit 1; fi
-	@( ./$(TEST) > build/test-engine.log 2>&1; echo $$? > build/test-engine.rc ) & ( ./$(NET_TEST) > build/test-net.log 2>&1; echo $$? > build/test-net.rc ) & ( ./$(V2PARITY) data/v2 tests/data/v2_parity > build/test-v2.log 2>&1; echo $$? > build/test-v2.rc ) & wait
+	@( ./$(TEST) > build/test-engine.log 2>&1; echo $$? > build/test-engine.rc ) & ( ./$(NET_TEST) > build/test-net.log 2>&1; echo $$? > build/test-net.rc ) & ( ./$(V2PARITY) tests/data/v2_parity/data tests/data/v2_parity > build/test-v2.log 2>&1; echo $$? > build/test-v2.rc ) & wait
 	@cat build/test-engine.log build/test-net.log build/test-v2.log >> build/test.log
 	@grep -E 'differs|Sanitizer|runtime error' build/test-v2.log | head -10 || true
 	@grep -E 'FAIL|Sanitizer|runtime error' build/test-engine.log build/test-net.log | head -20 || true

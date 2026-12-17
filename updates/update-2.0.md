@@ -1,7 +1,7 @@
-# W2F DEMO 2.0 -- the League-style client
+# W2F DEMO 2.0 -- the full client
 
-Answers FEEDBACK V10 (`feedback/FEEDBACK_V10.md`, 2026-10-10): "its time to league style client. pls do it well ... i need a final version i dont wanna
-mess with the cleint again. perfect pls. sound effects menus all that". Asked first which League-client features to add; the answer was **all of them**
+Answers FEEDBACK V10 (`feedback/FEEDBACK_V10.md`, 2026-10-10): "its time for a full client. pls do it well ... i need a final version i dont wanna
+mess with the cleint again. perfect pls. sound effects menus all that". Asked first which game-client features to add; the answer was **all of them**
 (parties + invites, chat, post-game + match details + leaderboard, full settings + Esc menu) and an **earned-currency store** (coins from matches and missions;
 no real money). Both repos were clean at DEMO 1.9 (server 11a6069, UE b47bff7), so nothing had to be committed first.
 
@@ -22,7 +22,7 @@ Parties, chat, match records + `post_game`, the leaderboard, progression (`walle
 
 ## UE client
 * `W2FSocial.cpp` (new): the logic -- messages, parties, chat, toasts, store, missions, post-game, settings (audio channels, window, keys), the arena theme swap,
-  the Esc menu. `W2FClientKit.h/.cpp` (new): shared widgets (hextech button, frame, icon in its border, board strip, bars, coins). `W2FClientPages.cpp` (new):
+  the Esc menu. `W2FClientKit.h/.cpp` (new): shared widgets (button, frame, icon in its border, board strip, bars, coins). `W2FClientPages.cpp` (new):
   the store, leaderboard, missions card, post-game, match details, chat window, toasts, lobby seats, invite picker, top-bar badge, Esc menu.
   `W2FSettings.cpp` rewritten (tabs). `W2FClientUi.cpp`: the tabs (HOME, COLLECTION, PROFILE, STORE, RANKED), the lobby, the social panel, the profile,
   the overlays. `W2FArena.cpp`: message routing, the rebindable keys, Esc, sound volumes.

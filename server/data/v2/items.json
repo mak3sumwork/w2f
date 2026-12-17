@@ -1399,52 +1399,8 @@
    "kind": "Consumable"
   },
   {
-   "id": 100,
-   "name": "Pulsar Core I",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 15,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 1,
-   "effects": {
-    "pulseAttackEvery": 5,
-    "pulseAttackDamage": 80,
-    "pulseAttackRadius": 2
-   }
-  },
-  {
-   "id": 101,
-   "name": "Pulsar Core II",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 25,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 2,
-   "effects": {
-    "pulseAttackEvery": 5,
-    "pulseAttackDamage": 120,
-    "pulseAttackRadius": 2
-   }
-  },
-  {
    "id": 102,
-   "name": "Pulsar Core III",
+   "name": "Pulsar Core",
    "component": false,
    "stats": {
     "magicResist": 0,
@@ -1457,7 +1413,6 @@
     "health": 0
    },
    "kind": "Prototype",
-   "tier": 3,
    "effects": {
     "pulseAttackEvery": 5,
     "pulseAttackDamage": 180,
@@ -1465,72 +1420,8 @@
    }
   },
   {
-   "id": 103,
-   "name": "Pulsar Core IV",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 50,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 4,
-   "effects": {
-    "pulseAttackEvery": 5,
-    "pulseAttackDamage": 260,
-    "pulseAttackRadius": 2
-   }
-  },
-  {
-   "id": 104,
-   "name": "Nebula Veil I",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 1,
-   "effects": {
-    "startUntargetableTicks": 60,
-    "ambushCritBonus": 50
-   }
-  },
-  {
-   "id": 105,
-   "name": "Nebula Veil II",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 2,
-   "effects": {
-    "startUntargetableTicks": 90,
-    "ambushCritBonus": 75
-   }
-  },
-  {
    "id": 106,
-   "name": "Nebula Veil III",
+   "name": "Nebula Veil",
    "component": false,
    "stats": {
     "magicResist": 0,
@@ -1543,76 +1434,14 @@
     "health": 0
    },
    "kind": "Prototype",
-   "tier": 3,
    "effects": {
     "startUntargetableTicks": 120,
     "ambushCritBonus": 100
    }
   },
   {
-   "id": 107,
-   "name": "Nebula Veil IV",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 4,
-   "effects": {
-    "startUntargetableTicks": 150,
-    "ambushCritBonus": 150
-   }
-  },
-  {
-   "id": 108,
-   "name": "Gravity Lens I",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 10,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 1,
-   "effects": {
-    "spellPullRadius": 1
-   }
-  },
-  {
-   "id": 109,
-   "name": "Gravity Lens II",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 20,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 2,
-   "effects": {
-    "spellPullRadius": 1
-   }
-  },
-  {
    "id": 110,
-   "name": "Gravity Lens III",
+   "name": "Gravity Lens",
    "component": false,
    "stats": {
     "magicResist": 0,
@@ -1625,74 +1454,13 @@
     "health": 0
    },
    "kind": "Prototype",
-   "tier": 3,
    "effects": {
     "spellPullRadius": 2
-   }
-  },
-  {
-   "id": 111,
-   "name": "Gravity Lens IV",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 40,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 4,
-   "effects": {
-    "spellPullRadius": 2
-   }
-  },
-  {
-   "id": 112,
-   "name": "Star Map I",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 1,
-   "effects": {
-    "columnAmp": 8
-   }
-  },
-  {
-   "id": 113,
-   "name": "Star Map II",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 2,
-   "effects": {
-    "columnAmp": 12
    }
   },
   {
    "id": 114,
-   "name": "Star Map III",
+   "name": "Star Map",
    "component": false,
    "stats": {
     "magicResist": 0,
@@ -1705,76 +1473,13 @@
     "health": 0
    },
    "kind": "Prototype",
-   "tier": 3,
    "effects": {
     "columnAmp": 16
    }
   },
   {
-   "id": 115,
-   "name": "Star Map IV",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 4,
-   "effects": {
-    "columnAmp": 22
-   }
-  },
-  {
-   "id": 116,
-   "name": "Supernova Shard I",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 150
-   },
-   "kind": "Prototype",
-   "tier": 1,
-   "effects": {
-    "deathExplosion": 20,
-    "deathExplosionRadius": 2
-   }
-  },
-  {
-   "id": 117,
-   "name": "Supernova Shard II",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 250
-   },
-   "kind": "Prototype",
-   "tier": 2,
-   "effects": {
-    "deathExplosion": 30,
-    "deathExplosionRadius": 2
-   }
-  },
-  {
    "id": 118,
-   "name": "Supernova Shard III",
+   "name": "Supernova Shard",
    "component": false,
    "stats": {
     "magicResist": 0,
@@ -1787,76 +1492,14 @@
     "health": 400
    },
    "kind": "Prototype",
-   "tier": 3,
    "effects": {
     "deathExplosion": 40,
     "deathExplosionRadius": 2
    }
   },
   {
-   "id": 119,
-   "name": "Supernova Shard IV",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 0,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 600
-   },
-   "kind": "Prototype",
-   "tier": 4,
-   "effects": {
-    "deathExplosion": 60,
-    "deathExplosionRadius": 2
-   }
-  },
-  {
-   "id": 120,
-   "name": "Cosmic Loom I",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 2,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 1,
-   "effects": {
-    "startManaPercent": 30
-   }
-  },
-  {
-   "id": 121,
-   "name": "Cosmic Loom II",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 3,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 2,
-   "effects": {
-    "startManaPercent": 50
-   }
-  },
-  {
    "id": 122,
-   "name": "Cosmic Loom III",
+   "name": "Cosmic Loom",
    "component": false,
    "stats": {
     "magicResist": 0,
@@ -1869,29 +1512,8 @@
     "health": 0
    },
    "kind": "Prototype",
-   "tier": 3,
    "effects": {
     "startManaPercent": 70
-   }
-  },
-  {
-   "id": 123,
-   "name": "Cosmic Loom IV",
-   "component": false,
-   "stats": {
-    "magicResist": 0,
-    "manaRegen": 5,
-    "attackDamage": 0,
-    "armor": 0,
-    "attackSpeed": 0,
-    "abilityPower": 0,
-    "critChance": 0,
-    "health": 0
-   },
-   "kind": "Prototype",
-   "tier": 4,
-   "effects": {
-    "startManaPercent": 100
    }
   }
  ]

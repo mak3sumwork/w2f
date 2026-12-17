@@ -21,10 +21,10 @@ Game logic first, champions and art last. This file is the source of truth for t
 ## Decisions already made
 
 - The user designs the game; Claude builds it. The champions and traits the user made himself (Alesk, Baira, ...) are the quality bar.
-- Remove the copies of TFT/League mechanics over time (Rift Herald, Baron Nashor, the Hextech-style Hexagon inventions) and replace them with W2F's own ideas, tied to the lore (The Seed, Omnilium).
+- Remove the copied mechanics over time (Vyolith, the Phaisa boss, the Hexagon inventions) and replace them with W2F's own ideas, tied to the lore (The Seed, Omnilium).
 - Items are buggy now (inventory, combining components, combining on a unit that already holds an item). Fix them before redesigning them.
-- Augments don't exist yet. W2F needs a TFT-style augment system with its own identity.
-- Mother Nature (the "god" system) gets a real rework. It must NOT become a TFT carousel.
+- Augments don't exist yet. W2F needs a augment system with its own identity.
+- Mother Nature (the "god" system) gets a real rework. It must NOT become a carousel.
 - 25+ champions will be reworked, in batches of 5, after the systems are done.
 - Art pipeline (last): lore → splash art (image generator) → A-pose turnaround sheet (front / side / back, neutral pose) → 3D model (image-to-3D tool) → Blender cleanup (bl_kit) → rig → animations.
 
@@ -38,7 +38,7 @@ Game logic first, champions and art last. This file is the source of truth for t
 - **S5** Fix the item UI in the UE5 client (aligned slots, drag and drop, tooltips that close).
 
 ## Phase 2: New item system
-- **S6** Design (on paper): components, recipe grid, emblems, drop rates (compare with TFT).
+- **S6** Design (on paper): components, recipe grid, emblems, drop rates.
 - **S7** Rewrite `items.json` to the new design, update tests.
 - **S8** Item effects in code, a test per item.
 - **S9** Placeholder icons + a 3-match playtest of items.
@@ -68,7 +68,7 @@ Game logic first, champions and art last. This file is the source of truth for t
 
 ## Phase 6: Champions and traits rework
 - **S25** The user writes the lore and each champion's story.
-- **S26** New trait list (on paper): keep / change / new; remove the TFT copies.
+- **S26** New trait list (on paper): keep / change / new; remove the copied traits.
 - **S27-S31** Champion batches, 5 per session: design on paper, then `champions.json` / `traits.json` + tests.
 - **S32** Full balance pass (balance + ladder tools), then 5 matches.
 

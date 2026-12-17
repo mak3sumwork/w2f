@@ -27,7 +27,7 @@ Each round runs [MotherNature] -> Planning -> Combat -> Resolution, where Mother
   A champion bought then goes to the **bench** (never the board) and may only merge with bench units; a copy that would have to merge into a unit on the board is refused (`UnitInCombat`). **The board is locked** during Combat and Resolution: selling, moving and equipping (or unequipping) are allowed for bench units only.
   (Mother Nature's own phase accepts only `pick_gift`.)
 
-## The opening and the board size (TFT rules)
+## The opening and the board size
 * **Round 1 is the opening**: `MatchConfig::shopClosedOpeningRounds` (1) rounds have **no shop** (`TryBuyShopUnit` / `TryRerollShop` answer `ShopClosed`, exactly as in a Mother Nature round), and in `MatchManager::Start()` every player is
   dealt one random unit of each cost in `openingUnitCosts` ({1}, **ASSUMED**: the designer said "a random unit") from the shared pool, free (`OnUnitBought` with 0 gold). It lands on the bench; the player puts it on the board. The shop opens in round 2.
   The deal has its own RNG stream (`kRngStreamOpening`), so it is part of the match seed. `MatchManager::IsShopClosed()` covers both the opening and Mother Nature's rounds.

@@ -56,13 +56,13 @@ The 8 new champions and the reworked Baira came in at the design sheet's raw num
 |---|---|---|
 | Baira (Crashing Tide, per wave) | 170/255/400 + 100% AP | 95/140/230 + 40% AP |
 | Kael (Dawnbreaker) | 200/300/470 + 120% AD | 150/225/350 + 90% AD |
-| Aphel (per arrow) | 160/240/600 + 110% AD | 120/180/450 + 80% AD |
+| unit 9035 (per arrow) | 160/240/600 + 110% AD | 120/180/450 + 80% AD |
 | Sola (per slash) | 90/135/330 + 40% AD | 75/115/280 + 35% AD |
 | Morrah (Rift Collapse) | 320/480/1200 + 100% AP | 200/300/760 + 60% AP |
 | Aureon (Solar Judgment) | 600/900/4000 + 150% AP | 330/500/2200 + 90% AP |
 | Nihila (Devour Reality) | 400/650/5000 + 120% AP | 300/480/3600 + 90% AP; execute 20/25/50% (engine cap 50%) |
 
-After it (`make balance ARGS="--matches 300 --seed 1000"`): Aureon 63%, Baira 63%, Nihila 61%, Sunna 59%, Morrah 58%, Aphel 58%, Kael 57%, Sola 56%, Tide 55% (the old roster sits at 40-55%, Vega was 64%).
+After it (`make balance ARGS="--matches 300 --seed 1000"`): Aureon 63%, Baira 63%, Nihila 61%, Sunna 59%, Morrah 58%, unit 9035 58%, Kael 57%, Sola 56%, Tide 55% (the old roster sits at 40-55%, Vega was 64%).
 **Selini (3) wins 66%**: the old Selini bonus (drop aggro and heal once below 50% HP) now has 7 units to trigger it. The Selini / Helios / Phaisa reworks in the design doc replace these traits, so the real balance pass belongs after them.
 
 ## Trait system v2 (September 2026)
@@ -71,7 +71,7 @@ After it (`make balance ARGS="--matches 300 --seed 1000"`): Aureon 63%, Baira 63
 champion and synergy with 150+ samples sits between about 41% and 64% (the old roster's spread was 40-66%); fights average 18.5 s, 8.7% reach overtime.
 Numbers moved away from the design sheet (each marked `balance pass` in the data):
 * Aureon 280/420/2000 +75% AP, ally shield 200/300/1500; Kael 125/190/300 +75% AD, shield 15% max HP; Sunna heal 120/180/300 +75% AP, resists 20/30/50;
-  Baira waves 75/110/190 +30% AP; Tide shield 150/220/340; Talon 100/150/400 +35% AD.
+  Baira waves 75/110/190 +30% AP; Tide shield 150/220/340; unit 9053 100/150/400 +35% AD.
 * Rot poison 170/255/390; Nyx cleave 180/270/420; Lum's punch gets a flat 150/225/500 (+75/110/250 behind).
 * Plants: Stonebark Tree 350/550/900 HP; the Blossom 8/12/25% then +2/4/8% every 4 s.
 * Traits: Bruiser allies +60 HP and holders 12/40/65%; Marksman 8/30% AS, 6/20% amp; Phaisa (4) 25% AS; Selini Enlightenment 5/12/18% + 1.5/2.5/3.5 per level,
@@ -96,7 +96,7 @@ full report in `balance/roster-v3.txt`):
 | Faire | AP 38/58/75 (sheet 28/45/60) after losing Sorcerer | 40.9% -- still weak |
 
 Fights: mean 20.1 s, overtime 12.7% (8.7% before trait system v2 + v3), 0.6% reach the safety limit; shield units (Moss, Ignis, Sunna, Fern, Rampart,
-Aureon) are 2-3x as common in long fights. Left for the full balance pass: Faire, the shield stall, Vector / Aureon / Yggra / Aphel near 60%.
+Aureon) are 2-3x as common in long fights. Left for the full balance pass: Faire, the shield stall, Vector / Aureon / Yggra / unit 9035 near 60%.
 
 ## Demo 1.7: the full balance pass (FEEDBACK V7, 2026-09-28..10-01)
 
@@ -114,7 +114,7 @@ first breakpoints (out of ~8,000 final boards Helios (5) came up 39 times, Coreg
 ### Rules changed
 * **Sudden death** (`CombatConfig::overtimeHealingCutPercent` 50, `overtimeDamageRampPercent` 10): in overtime heals and shields received are halved and every
   hit grows +10% per whole second of overtime. Shield / heal teams used to stall to the 120 s safety limit.
-* **Ability power scales the whole ability** (TFT's AP): a champion's own cast multiplies the flat part of its damage, heals, shields and DoTs by its ability power
+* **Ability power scales the whole ability**: a champion's own cast multiplies the flat part of its damage, heals, shields and DoTs by its ability power
   (base + AbilityPower statuses: Sorcerer, Selini, Continuum Cogs ...). Item / trait / passive hooks keep their flat numbers. (`TestAbilityPowerScalesFlatAbilities`)
 * **PvE has teeth**: from stage 2 a LOST monster round costs health like a lost fight (`MatchConfig::pveLossDamageFromStage` 2; stage 1 stays free). Every monster
   has an ability (Regrow, Acid Glob, Rockfall ...), each X-7 round has its own boss board per stage (2..5, plus one for stage 6+) at 2-3 stars, bosses always drop 2 items.
@@ -136,20 +136,20 @@ first breakpoints (out of ~8,000 final boards Helios (5) came up 39 times, Coreg
 | Gunslinger | 28 / 38% AD, Quick Draw 160 / 200 | |
 
 A trait's natural top tier (every champion of it, no emblem) now wins **84-89%** of equal-gold fights (Hexagon 6 84%, Selini 7 85-86%, Duelist 6 86%, Helios 7 89%,
-Coregons 6 89%); emblem-only tiers (Helios 10, Phaisa 9, Coregons 8) ~100%. That is on purpose: a full vertical should beat a random board of the same gold, as in TFT.
+Coregons 6 89%); emblem-only tiers (Helios 10, Phaisa 9, Coregons 8) ~100%. That is on purpose: a full vertical should beat a random board of the same gold.
 Full report: `balance/ladder-1.7.txt`.
 
 ### Champions
 Scaled in rounds (each marked `// balance 1.7:` above the champion in `data/champions.json`; only champions weak or strong in BOTH tools were touched).
 Final round of this session: Rot DoT x1.32 and HP x1.21, Pyra x1.15 / AD x1.1, Null HP x1.12, Bit x1.1 / HP x1.1, Kryx HP x1.19 / AD x1.08 / Frenzy 60/90/170% AS,
-Mortis bonus hits x1.32, Alesk HP x1.19 / shield 20/31/50% max HP, Astra HP x1.15 / tether 30/40/60% AS, Faire AP 42/64/83, Cyla HP x1.08 / rockets 64/97/175,
+Mortis bonus hits x1.32, Alesk HP x1.19 / shield 20/31/50% max HP, Mira HP x1.15 / tether 30/40/60% AS, Faire AP 42/64/83, Cyla HP x1.08 / rockets 64/97/175,
 Grave's Skeleton 450/750/1150 HP and 45 AD (the earlier "abil x1.2" notes on Grave never touched the summon: they did nothing); Ignis x0.9 / HP x0.95,
-Sunna heal x0.79, Aphel x0.87 / AD x0.95, Baira x0.93, Oakheart HP x0.96.
+Sunna heal x0.79, unit 9035 x0.87 / AD x0.95, Baira x0.93, Oakheart HP x0.96.
 
 ### Where it stands (`make balance ARGS="--matches 300 --seed 1000"`, report `balance/demo-1.7.txt`; roster v3 before it in brackets)
 * Fights: mean 19.2 s (20.1), 99th percentile 36.0 s (46.3), overtime 12.0% (12.7%), **no fight hit the safety limit (154)**, longest 60.8 s.
-* Champions: every one of the 53 between **45.7% (Astra) and 61.4% (Yggra)** (40-64% before); only 5-costs are above 58% (Yggra, Vector, Umbra, Nihila: 5-costs
-  run high as a group, 56.7%). Ladder: every champion 40-57% at equal gold; the lowest there (Bit 40%, Faire 41%, Solis 42%, Talon 42%) win 50-53% in bot games, so they were left alone.
+* Champions: every one of the 53 between **45.7% (Mira) and 61.4% (Yggra)** (40-64% before); only 5-costs are above 58% (Yggra, Vector, Umbra, Nihila: 5-costs
+  run high as a group, 56.7%). Ladder: every champion 40-57% at equal gold; the lowest there (Bit 40%, Faire 41%, Solis 42%, unit 9053 42%) win 50-53% in bot games, so they were left alone.
 * Synergies in bot games: Selini (3) 58.5%, Nature (3) 58.0% (free plants), Protector (2) 59.4%, Duelist (4) 61.1%, Najmi (4) 60.6%.
 * PvE: the bots still win 97-100% of monster rounds (99.6% at 3-7, 98.8% at 4-7, 98.1% at 5-7). A loss now costs health, so the rounds were made harder but not
   turned into a coin flip; how hard they should be is the designer's call.
@@ -184,8 +184,8 @@ two 3-star Wraiths... measured: **3-7 96.0%, 4-7 78.2%, 5-7 80.1%** (stage 6 is 
 * Marksman (4) 25% attack speed (30), Bruiser (4) holders 40% HP (45), Bastion (4) 50 resists / allies 12 (60 / 15), Assassin (4) 35 crit chance (40).
 * Protector and Yggra were cut and then **put back**: in equal-gold duels Protector (2) wins 48-54% and Yggra 44%. They look strong in bot games because Protector is
   Les + Lum (two 5-costs) and Yggra a 5-cost tank with Nature's plants, i.e. late, rich boards.
-* Weak 1/2-costs: Astra 560/1008/1814 HP and 30 AD (518 / 25), Null 460/828/1490 HP and Gravity Well 120/180/280 (414 HP, 80/120/200), Grave's Skeleton 520/860/1320 HP
-  (450/750/1150), Xul's bolt 215/320/500 (193/290/450). Fight win rates moved about one point (Astra 45.4%, Null 47.3%, Grave 47.4%, Xul 47.7%).
+* Weak 1/2-costs: Mira 560/1008/1814 HP and 30 AD (518 / 25), Null 460/828/1490 HP and Gravity Well 120/180/280 (414 HP, 80/120/200), Grave's Skeleton 520/860/1320 HP
+  (450/750/1150), Xul's bolt 215/320/500 (193/290/450). Fight win rates moved about one point (Mira 45.4%, Null 47.3%, Grave 47.4%, Xul 47.7%).
 * Hexa's unlock: 6 Hexagon star levels at level 7 (7 at 8). Fielded in 111 of 1000 bot matches (19) and wins 65% when it is.
 
 Reports: `balance/demo-2.1.txt` (`make balance ARGS="--matches 1000 --seed 5000"`).

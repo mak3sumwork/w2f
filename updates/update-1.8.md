@@ -1,6 +1,6 @@
 # W2F DEMO 1.8
 
-Answers FEEDBACK V8 (`feedback/FEEDBACK_V8.md`, 2026-10-01): "now i want some affects like tft when you activate traits". Client-side only (the UE project);
+Answers FEEDBACK V8 (`feedback/FEEDBACK_V8.md`, 2026-10-01): "now i want some effects when you activate traits". Client-side only (the UE project);
 the server, the protocol and the data did not change. (The first half of that message -- rebuild the app, look into the last safety-limit fight -- is
 W2F DEMO 1.7.1, see `update-1.7.md`.)
 
@@ -8,7 +8,7 @@ W2F DEMO 1.7.1, see `update-1.7.md`.)
 |---|---|---|---|
 | 1 | A trait switches on / reaches a new breakpoint while you build | **The badge pops**: it swells and settles, a glow and a ring in its metal (bronze / silver / gold / prismatic) spread from it, the emblem flashes white, the tracker tab flashes in the metal. A trait that falls back a tier shrinks for a moment. **On the board**, every champion that carries it lights up one after another: the hex under it glows in the metal and the trait's colour, a column of light and motes rise (every colour for prismatic), one point light per trait; **the trait's emblem pops over their heads** and drifts up. **A chime** per tier (`SFX_TraitUp1..4`). | live match vs bots (autopilot), screenshots in Planning: the Hexagon badge popped with its bronze ring and tab, Bit lit with the Hexagon hex and the emblem over its head |
 | 2 | The same in a fight | At the bell every active trait fires over its champions, **one trait after another** (0.3 s apart, each team on its own count), from the combat log's `TraitActivated` rows. | the trait-system sample fight replayed (`-w2ffight=6`): both teams' traits cascade at the start |
-| 3 | (TFT) pointing at a trait | Hovering a trait row (or its panel) lights the hexes of the champions on your board that carry it, in the trait's colour. | live screenshot with the hover demo on Hexagon: Bit's hex lit -- but the demo fire was on Hexagon in the same shots, so the hover ring alone is not proven by a screenshot; test by hand |
+| 3 | pointing at a trait | Hovering a trait row (or its panel) lights the hexes of the champions on your board that carry it, in the trait's colour. | live screenshot with the hover demo on Hexagon: Bit's hex lit -- but the demo fire was on Hexagon in the same shots, so the hover ring alone is not proven by a screenshot; test by hand |
 
 Colours: origins have their own hue (Helios amber, Phaisa violet, Hexagon cyan, Selini moon-blue, Najmi pink, Coregons soul-teal, Nature green,
 Protector pale gold); classes use the badge's metal. The tiers follow the tracker's badges (`BadgeTierOf`, shared with `RankTraits`).

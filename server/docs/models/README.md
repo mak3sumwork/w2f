@@ -6,14 +6,14 @@ blockouts, gives it a fresh material instance (`M_CraftedPBR`: base colour + emi
 | Model | Made by | After |
 |---|---|---|
 | `SM_Champion_9001_Alesk.glb` | `tools/blender/alesk.py` (**LOD pipeline, 6,862 triangles**) | `splash_arts/Alesk.jpg`: a dark-iron golem, ribbed domed pauldrons with rune discs, a helm with glowing teal eyes, a teal gem in the breastplate, a cracked tower shield, huge gauntlets |
-| `SM_Champion_9002_Baira.glb` | `tools/blender/baira.py` (**LOD pipeline, 7,280 triangles**) | Baira: a blue-skinned sea sorceress, an hourglass torso arched into a Nami-like swimming pose, a coiling scaled tail with a dorsal ridge, hip fins and a trailing fantail, shell armour, flowing hair, a coral trident staff with a glowing orb, a wave orb in her other hand |
+| `SM_Champion_9002_Baira.glb` | `tools/blender/baira.py` (**LOD pipeline, 7,280 triangles**) | Baira: a blue-skinned sea sorceress, an hourglass torso arched into a swimming pose, a coiling scaled tail with a dorsal ridge, hip fins and a trailing fantail, shell armour, flowing hair, a coral trident staff with a glowing orb, a wave orb in her other hand |
 | `SM_Champion_9014_Pyra.glb` | `tools/blender/pyra.py` (**LOD pipeline, 6,254 triangles**) | Pyra: a broad-shouldered archer in a wide lunge, leather and bronze armour, a pteruge skirt, a cape, a braid, a great recurved bow of living flame with a nocked arrow |
 | `SM_Champion_9018_Rot.glb` | `tools/blender/rot.py` (**LOD pipeline, 7,300 triangles**) | Rot: a hulking hunched treant of black bark and moss, horns, glowing green eyes, tendril maw, clawed arms, dripping slime |
 | `SM_Champion_9010_Soul.glb` | `tools/blender/soul.py` | Soul: a rust-black spiked knight, chains, green runes, a colossal notched greatsword |
-| `SM_Champion_9015_Vex.glb` | `tools/blender/vex.py` | Vex: a hooded shadow assassin, purple eyes, grey wraps, ragged cloth, two curved purple daggers with dark-energy swirls |
+| `SM_Champion_9015_Vex.glb` | `tools/blender/vex.py` | Ravik: a hooded shadow assassin, purple eyes, grey wraps, ragged cloth, two curved purple daggers with dark-energy swirls |
 
-**Triangle budget: TFT standard, at most ~8,000 triangles per champion** (6,000-10,000), silhouette first, no micro-geometry: rivets, ribs, plate seams, carved runes and cracks live in the textures. Alesk, Baira and Pyra are on the
-new pipeline so far; the other two (Soul, Vex, 25-50k faces) are over budget and are redone ONE HERO AT A TIME after the designer approves the previous one.
+**Triangle budget: at most ~8,000 triangles per champion** (6,000-10,000), silhouette first, no micro-geometry: rivets, ribs, plate seams, carved runes and cracks live in the textures. Alesk, Baira and Pyra are on the
+new pipeline so far; the other two (Soul, Ravik, 25-50k faces) are over budget and are redone ONE HERO AT A TIME after the designer approves the previous one.
 
 All are built with `tools/blender/bl_kit.py` (materials, primitives, tapered curves, cloth ribbons, bake + export). Heroes are modelled at human size (about 1.8 m) or bigger for the giants; the viewer scales crafted models
 by `CraftedScale` (0.7) so a hero stands taller than the 1 m hex, like an auto-battler champion.
@@ -21,7 +21,7 @@ by `CraftedScale` (0.7) so a hero stands taller than the 1 m hex, like an auto-b
 ## Placeholder-art pivot (2026-09-24)
 
 The crafted models above are recognisable but read as primitive shapes stacked together (spheres, tapered limbs, swoop curves), not sculpted anatomy — there is no amount of extra scripting on this pipeline that
-closes the gap to a real TFT/LoL champion (Garen, Sett). Decision: stop chasing bespoke quality with procedural bpy models for now. Use free, rigged, AAA-quality base meshes (Epic's Paragon character roster,
+closes the gap to a real commercial-game champion. Decision: stop chasing bespoke quality with procedural bpy models for now. Use free, rigged, AAA-quality base meshes (Epic's Paragon character roster,
 free via Fab / the Epic Games Launcher Marketplace, or Mixamo as a fallback for extra variety) as stand-ins for all 30 champions, get the game itself (UE integration, gameplay, UI, animations, sounds, playtest
 polish) working well, and swap in bespoke per-champion art later (most likely AI image-to-3D from the splash arts: Meshy / Tripo3D / Rodin, since procedural primitive modelling is ruled out for final quality).
 
@@ -29,7 +29,7 @@ What this unlocks: it finally un-defers the "Mixamo/skeletal" roadmap item. The 
 events (attack/cast/move/hit/death), instead of the current rigid-mesh windup/flight visualization. Map the 30 champions onto a handful of Paragon archetypes (tank/bruiser, marksman, mage, assassin, support);
 reuse across champions is fine for placeholders, differentiated with a material colour tint per hero. Standardize on one skeleton (retarget via UE5's IK Retargeter if the chosen characters don't already share
 one) so a single animation set drives every placeholder hero. Keep the mapping config-driven (id -> mesh/skeleton/material), same principle as "a crafted model replaces the blockout of the same name" today, so
-a later bespoke model is a data change, not a rewrite. Alesk, Baira, Pyra, Rot stay as-is (already-done work, not wasted); Soul and Vex do NOT get the LOD treatment now — this replaces that plan for the remaining
+a later bespoke model is a data change, not a rewrite. Alesk, Baira, Pyra, Rot stay as-is (already-done work, not wasted); Soul and Ravik do NOT get the LOD treatment now — this replaces that plan for the remaining
 heroes until the game itself is solid.
 
 ## Making one

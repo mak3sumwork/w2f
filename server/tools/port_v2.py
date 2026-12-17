@@ -21,6 +21,11 @@ ROBLOX = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/W2F/w2f-rob
 SRC = os.path.join(ROBLOX, "tools", "data_src")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "v2")
 
+# Design changes made after the port (the Roblox data_src still has the old version; tests/data/v2_parity/data keeps the
+# data the Luau engine ran, so the parity fixture never changes):
+#   * Najmi prototypes: ONE version each (user 2026-12-18): the old tier III numbers, ids 102/106/110/114/118/122.
+PROTOTYPES_ONE_VERSION = True
+
 # Roblox id -> C++ id (TASKS.md A1). Specials: Stonebark, Blossom, Protector, Vyolith, Phaisa Queen.
 IDS = {
     101: 9019, 102: 9017, 103: 9008, 104: 9025, 105: 9014, 106: 9018, 107: 9046, 108: 9047,
@@ -167,7 +172,13 @@ def main():
             it["trait"] = i["trait"]
         items.append(it)
     for i in isrc.get("prototypes", []):
-        it = {"id": i["id"], "name": i["name"], "component": False, "stats": full(i.get("stats")), "kind": "Prototype", "tier": i.get("tier")}
+        if PROTOTYPES_ONE_VERSION and i.get("tier") != 3:
+            continue
+        it = {"id": i["id"], "name": i["name"], "component": False, "stats": full(i.get("stats")), "kind": "Prototype"}
+        if PROTOTYPES_ONE_VERSION:
+            it["name"] = i["name"].removesuffix(" III")
+        else:
+            it["tier"] = i.get("tier")
         if i.get("effects"):
             it["effects"] = mods(i["effects"])
         items.append(it)

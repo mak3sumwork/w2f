@@ -48,7 +48,7 @@ orb, and the selected-unit panel. What can keep one open:
 3. Two staggered columns (x -4.5 / -5.2) + every orb bobbing with its own phase = a zig-zag that never lines up; one orb sat above the platform in a screenshot.
 4. The pick radius (3.2% of the screen height) is bigger than the orb spacing: hovering between orbs picks the wrong one.
 
-### A4. "Do we drop a lot of items or emblems?" -- YES, about twice TFT, and many more emblems (high)
+### A4. "Do we drop a lot of items or emblems?" -- YES, about twice the usual rate, and many more emblems (high)
 Measured, per player per match (300 bot matches, 33.7 rounds):
 
 | Source | Components | Finished items | Emblems | Item Removers |
@@ -62,7 +62,7 @@ That is about **29 component-equivalents (~14 finished items) per player per mat
 **Why:** a PvE drop of "any item" (`"type": "Item"` with no list; every X-7 boss gives 2 guaranteed + 70% for another) picks **uniformly from all 55 items**:
 8 components, 28 finished, 16 emblems. So 29% of those drops are emblems and 80% are finished items.
 
-**TFT, for comparison (approximate; Riot publishes no exact tables):** PvE / loot orbs pay mostly components and gold, with completed items mainly late. A
+**For comparison (typical auto battlers, approximate):** PvE / loot orbs pay mostly components and gold, with completed items mainly late. A
 player typically ends with roughly 6-9 completed items. Spatulas and emblems are rare (an occasional orb, the carousel, or an augment). Item removers come in ones and twos.
 
 Effect in our balance run: **all 9 of the best-performing items are emblems or emblem-like**, because emblems are common enough to stack traits.
@@ -77,8 +77,8 @@ effects, textures, post-processing, anti-aliasing, view distance, resolution sca
 3. Window mode / resolution apply the moment you click, with **no "keep these settings? 15 s" revert**: a bad pick can leave you with a broken window.
 4. Fullscreen modes force the desktop resolution; you cannot render lower.
 
-### A6. "Make the menu like League's settings panel" (medium)
-Today: a centred box with 4 tabs (VIDEO / AUDIO / CONTROLS / ACCOUNT). League's: a full-height panel, a left sidebar grouped as CLIENT (General, Notifications,
+### A6. "Make the menu a full settings panel" (medium)
+Today: a centred box with 4 tabs (VIDEO / AUDIO / CONTROLS / ACCOUNT). Target: a full-height panel, a left sidebar grouped as CLIENT (General, Notifications,
 Chat, Sound, Hotkeys) and IN-GAME (Video, Sound, Interface, Game), rows of label + control, RESTORE DEFAULTS and DONE at the bottom, changes previewed and
 confirmed. Our controls tab also misses the hard-coded **P** (auto-place: not rebindable, not listed).
 
@@ -95,7 +95,7 @@ confirmed. Our controls tab also misses the hard-coded **P** (auto-place: not re
 | HitProjectile | every ranged hit | 8.4 kHz | 58% | -8 dB |
 | QueuePop | match found | 9.0 kHz | 47% | -1.4 dB |
 
-Pure tones, no room or texture, very bright and mastered loud: that is the chiptune / arcade sound. League's UI sounds are soft, low-mid, wooden / crystal / cloth,
+Pure tones, no room or texture, very bright and mastered loud: that is the chiptune / arcade sound. Good UI sounds are soft, low-mid, wooden / crystal / cloth,
 with a short tail. Fix direction (to decide): CC0 sound packs, or a re-synthesis that is darker, quieter and more layered.
 
 ---
@@ -112,7 +112,7 @@ with a short tail. Fix direction (to decide): CC0 sound packs, or a re-synthesis
 
 ### Balance (1000 bot matches)
 * Strong: **Selini 5 wins 73.5%** (3: 58.3%), Protector 2 63.2%, Bastion 4 61.8%, Marksman 4 60.2%, Bruiser 4 59.1%, Assassin 4 58.8%; Yggra 60.2%, Nature plants 59.5%.
-* Weak: Astra 45.0%, Null 45.6%, Grave 46.0%, Xul 46.3%.
+* Weak: Mira 45.0%, Null 45.6%, Grave 46.0%, Xul 46.3%.
 * **Hexa is almost never seen** (19 fieldings in 1000 matches): the unlock (7 Hexagon stars at level 8) is too hard to reach.
 * Weakest items: Selinis Gloves, Omnilium Vest, Phaisa Stick (44-47% top-4).
 
@@ -125,7 +125,7 @@ with a short tail. Fix direction (to decide): CC0 sound packs, or a re-synthesis
 
 ### UE client: visuals and log
 * In fights the health bars, names and damage numbers pile on top of each other (screenshots at 2-2 and 3-6); "absorbed" text overlaps bars.
-* 8 arena / blockout materials lack the **Nanite usage flag** ("Default Material will be used in game"): check the arena floor, tiles, bench, Little Legend.
+* 8 arena / blockout materials lack the **Nanite usage flag** ("Default Material will be used in game"): check the arena floor, tiles, bench, avatar.
 * The Cinzel font has no **✓** (U+2713): a fallback glyph shows (6 times in one match). Same family as the old ✕ problem.
 * A material instance recompiles on every launch until it is resaved (slower start).
 * `unit_fx.json`: a `"_doc"` string where objects are expected (harmless log error).
@@ -136,9 +136,9 @@ with a short tail. Fix direction (to decide): CC0 sound packs, or a re-synthesis
 ## C. Priority list (my recommendation)
 1. **Crisp + resolution + performance together**: Retina on, 100% default with a resolution-scale slider, fix the hitches, the start stall and the component leak.
 2. **Item economy**: components-first drops, rare emblems, 1 remover (data only, measured again with the same tool).
-3. **Item bench**: unlimited bag shown cleanly (10 slots + overflow page or a TFT-style grid), aligned row, slots per arena, steady orbs, exact hit boxes.
+3. **Item bench**: unlimited bag shown cleanly (10 slots + overflow page or a grid), aligned row, slots per arena, steady orbs, exact hit boxes.
 4. **Pop-ups**: rectangle-based hover, close on click outside and on phase change (after your repro).
-5. **League-style settings panel** with detailed graphics options and a confirm / revert step; make AA actually apply; rebindable P.
+5. **settings panel** with detailed graphics options and a confirm / revert step; make AA actually apply; rebindable P.
 6. **Sounds**: replace the bright synthetic set.
 7. **Server socket limit** before any online test.
 8. Balance: PvE bosses, Selini, Hexa unlock, weak 1-costs.
