@@ -8,10 +8,10 @@ namespace w2f {
 
 bool ItemIsOfClass(const ItemDatabase& items, const ItemDefinition& item, ItemClass cls) {
     switch (cls) {
-        case ItemClass::Any: return !item.IsConsumable();
+        case ItemClass::Any: return !item.IsConsumable() && !item.prototype;
         case ItemClass::Component: return !item.IsCombined() && item.HasEffect() && items.IsComponent(item.id);
-        case ItemClass::Legendary: return item.IsCombined() && item.grantsTraits.empty();
-        case ItemClass::Emblem: return item.IsCombined() && !item.grantsTraits.empty();
+        case ItemClass::Legendary: return item.IsCombined() && item.grantsTraits.empty() && !item.emblem;
+        case ItemClass::Emblem: return item.IsCombined() && (item.emblem || !item.grantsTraits.empty());
     }
     return false;
 }

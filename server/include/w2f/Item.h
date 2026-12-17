@@ -90,10 +90,15 @@ struct ItemDefinition {
     // Standing effects on the units around the holder ("enemies within 2 hexes: magic resist -30%").
     std::vector<AuraDefinition> auras;
     ItemMods mods;
+    // v2 items (data/v2/items.json, built by BuildV2Catalog): the v2 engine applies their effects by id, so the match only needs to know
+    // they do something and what kind they are.
+    bool engineEffects = false;   // has v2 effects (the stats above are copied for the bots and tooltips)
+    bool emblem = false;          // a v2 Emblem: a trait emblem, or one with a rule instead (Crown of the Seed, Orb of Echoes)
+    bool prototype = false;       // a Najmi prototype: only from the Najmi cash-out, never a random drop
 
     bool IsCombined() const { return components[0] != 0 && components[1] != 0; }
     bool IsConsumable() const { return use != ItemUse::None; }
-    bool HasEffect() const { return !stats.IsEmpty() || !grantsTraits.empty() || !abilities.empty() || !auras.empty() || !mods.IsEmpty(); }
+    bool HasEffect() const { return engineEffects || !stats.IsEmpty() || !grantsTraits.empty() || !abilities.empty() || !auras.empty() || !mods.IsEmpty(); }
 };
 
 class ItemDatabase {

@@ -53,11 +53,12 @@ bool RunV2Fight(const v2::Setup& setup, const std::vector<UnitId>& ids, V2Fight&
 // (Tank for v2 Tank / Fighter, else Damage) and the plain stats (bots and tooltips read them); no ability data (the v2 engine
 // fights). Encounter item drops keep only ids `items` knows (the components 1..8 are the same in both).
 struct V2Catalog {
+    std::unique_ptr<ItemDatabase> items;   // data/v2/items.json (Roblox ids): recipes, emblem traits, consumable, kinds; effects stay in v2::Data
     std::unique_ptr<ChampionDatabase> champions;
     std::unique_ptr<TraitDatabase> traits;
     std::unique_ptr<EncounterDatabase> encounters;
 };
-bool BuildV2Catalog(const v2::Data& data, const ItemDatabase* items, V2Catalog& out, std::string* error = nullptr);
+bool BuildV2Catalog(const v2::Data& data, V2Catalog& out, std::string* error = nullptr);
 
 class V2CombatSimulator : public ICombatSimulator {
 public:

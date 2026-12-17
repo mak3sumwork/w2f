@@ -531,12 +531,13 @@ struct Rig {
     ConnectionId nextConn = 0;
     std::uint64_t entropyCounter = 0;
 
-    explicit Rig(int seats, const std::function<void(GameData&, GameServerConfig&)>& tweak = {}, const std::string& itemsPath = sample::ProductionItemsPath()) {
+    // itemsPath empty = the production items (data/v2, from the catalog); else an old-format items file (the phase-10 fixtures).
+    explicit Rig(int seats, const std::function<void(GameData&, GameServerConfig&)>& tweak = {}, const std::string& itemsPath = {}) {
         std::string err;
-        items = w2f::LoadItemDatabaseFromFile(itemsPath, &err);
-        v2data = items ? v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &err) : nullptr;
+        v2data = v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &err);
         V2Catalog catalog;
-        if (v2data && BuildV2Catalog(*v2data, items.get(), catalog, &err)) {
+        if (v2data && BuildV2Catalog(*v2data, catalog, &err)) {
+            items = itemsPath.empty() ? std::move(catalog.items) : w2f::LoadItemDatabaseFromFile(itemsPath, &err);
             champions = std::move(catalog.champions);
             traits = std::move(catalog.traits);
             encounters = std::move(catalog.encounters);
@@ -1014,20 +1015,20 @@ static void TestItemCombinationOverTheProtocol() {
 }
 
 static void TestItemRemoverOverTheProtocol() {
-    Rig r(2, {}, sample::ProductionItemsPath());
+    Rig r(2);
     const ConnectionId a = r.Connect();
     const ConnectionId b = r.Connect();
     CHECK(r.RunUntil([&] { return IsPlanning(r); }, 200));
     r.Say(a, R"({"action": "buy_unit", "shop_index": 0})");
     PlayerState* player = const_cast<MatchManager*>(r.server->match())->PlayersMutable().Get(0);   // admin access: items normally arrive as PvE drops
     CHECK(player->Roster().Count() == 1);
-    for (ItemId item : {10u, 11u, 50u, 50u}) CHECK(player->AddItemToBag(item));
+    for (ItemId item : {11u, 12u, 70u, 70u}) CHECK(player->AddItemToBag(item));
     const std::string unit = std::to_string(player->Roster().Units()[0].id);
-    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 10})");
     r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 11})");
+    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 12})");
     r.net.sent.clear();
 
-    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 50, "id": 9})");
+    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 70, "id": 9})");
     CHECK(Str(r.Last(a, "result"), "result") == "Ok" && Num(r.Last(a, "result"), "id") == 9);
     std::vector<long long> unequipped;
     json::Value used;
@@ -1037,8 +1038,8 @@ static void TestItemRemoverOverTheProtocol() {
         if (Str(v, "event") == "item_unequipped" && v.Find("item")->ToInt(item)) unequipped.push_back(item);
         if (Str(v, "event") == "consumable_used") used = v;
     }
-    CHECK((unequipped == std::vector<long long>{10, 11}));
-    CHECK(Str(used, "event") == "consumable_used" && Num(used, "item") == 50 && used.Find("returned")->Items().size() == 2 && used.Find("unit")->Find("items")->Items().empty());
+    CHECK((unequipped == std::vector<long long>{11, 12}));
+    CHECK(Str(used, "event") == "consumable_used" && Num(used, "item") == 70 && used.Find("returned")->Items().size() == 2 && used.Find("unit")->Find("items")->Items().empty());
     const json::Value state = r.Last(a, "state");
     std::vector<long long> bag;
     for (const json::Value& item : state.Find("item_bag")->Items()) {
@@ -1046,10 +1047,10 @@ static void TestItemRemoverOverTheProtocol() {
         item.ToInt(id);
         bag.push_back(id);
     }
-    CHECK((bag == std::vector<long long>{50, 10, 11}));   // one remover used up, the other still there, the unit's items back in the bag
+    CHECK((bag == std::vector<long long>{70, 11, 12}));   // one remover used up, the other still there, the unit's items back in the bag
     // Nothing left to remove: refused, the remover stays.
     r.net.sent.clear();
-    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 50, "id": 10})");
+    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 70, "id": 10})");
     CHECK(Str(r.Last(a, "result"), "result") == "NoItemsToRemove" && !r.Last(a, "result").Find("ok")->AsBool() && r.CountType(a, "unit_event") == 0);
     CHECK(player->ItemBag().size() == 3);
     CHECK(r.CountType(b, "unit_event") == 0 && r.CountType(b, "state") == 0);   // private to the owner
@@ -1059,7 +1060,7 @@ static void TestItemRemoverOverTheProtocol() {
     bool removerFlagged = false, swordPlain = false;
     const json::Value catalog = r.Last(a, "catalog");
     for (const json::Value& item : catalog.Find("items")->Items()) {
-        if (Num(item, "id") == 50) removerFlagged = Str(item, "name") == "Item Remover" && item.Find("consumable")->AsBool() && item.Find("components")->Items().empty();
+        if (Num(item, "id") == 70) removerFlagged = Str(item, "name") == "Item Remover" && item.Find("consumable")->AsBool() && item.Find("components")->Items().empty();
         if (Num(item, "id") == 3) swordPlain = !item.Find("consumable")->AsBool();
     }
     CHECK(removerFlagged && swordPlain);
@@ -3026,7 +3027,7 @@ static void TestJsonSchemas() {
 
     // 1. Every builder, called by hand with awkward arguments (all the optional fields, both sides of every enum).
     {
-        Rig r(3, {}, sample::ProductionItemsPath());
+        Rig r(3);
         auto motherNature = w2f::LoadMotherNatureDatabaseFromFile(sample::ProductionMotherNaturePath(), r.items.get());
         const ChampionDefinition* champion = r.champions->Find(sample::kChampionAlesk);
         CHECK(champion != nullptr && motherNature != nullptr);
@@ -3686,27 +3687,27 @@ static void TestEightClientSoak() {
 }
 
 static void TestCombineItemsAndPublicBenchOverTheProtocol() {
-    Rig r(2, {}, sample::ProductionItemsPath());
+    Rig r(2);
     const ConnectionId a = r.Connect();
     const ConnectionId b = r.Connect();
     CHECK(r.RunUntil([&] { return IsPlanning(r); }, 200));
     PlayerState* player = const_cast<MatchManager*>(r.server->match())->PlayersMutable().Get(0);   // admin access: items normally arrive as PvE drops
-    for (ItemId item : {3u, 3u, 9u}) CHECK(player->AddItemToBag(item));
+    for (ItemId item : {3u, 3u, 46u}) CHECK(player->AddItemToBag(item));
     r.net.sent.clear();
 
     // combine_items: the answer, then a bag_event, then the new state; private to the owner.
     r.Say(a, R"({"action": "combine_items", "first": 3, "second": 3, "id": 5})");
     CHECK(Str(r.Last(a, "result"), "result") == "Ok" && Num(r.Last(a, "result"), "id") == 5);
     const json::Value event = r.Last(a, "bag_event");
-    CHECK(Str(event, "event") == "combined" && Num(event, "first") == 3 && Num(event, "second") == 3 && Num(event, "result") == 24);
+    CHECK(Str(event, "event") == "combined" && Num(event, "first") == 3 && Num(event, "second") == 3 && Num(event, "result") == 25);
     std::vector<long long> bag;
     const json::Value state = r.Last(a, "state");   // a named local: never range-for over a member of a temporary (MSVC)
     for (const json::Value& item : state.Find("item_bag")->Items()) { long long id = 0; item.ToInt(id); bag.push_back(id); }
-    CHECK((bag == std::vector<long long>{9, 24}));
+    CHECK((bag == std::vector<long long>{46, 25}));
     CHECK(r.CountType(b, "bag_event") == 0 && r.CountType(b, "state") == 0);
     // Refused: nothing to combine with; and the schema-level refusals (missing / unknown fields).
     r.net.sent.clear();
-    r.Say(a, R"({"action": "combine_items", "first": 24, "second": 9, "id": 6})");
+    r.Say(a, R"({"action": "combine_items", "first": 25, "second": 46, "id": 6})");
     CHECK(Str(r.Last(a, "result"), "result") == "InvalidItem" && r.CountType(a, "bag_event") == 0);
     r.Say(a, R"({"action": "combine_items", "first": 3})");
     CHECK(Str(r.Last(a, "error"), "code") == "missing_field");

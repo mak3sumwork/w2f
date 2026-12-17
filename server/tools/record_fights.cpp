@@ -103,10 +103,9 @@ int main(int argc, char** argv) {
         if (std::string(argv[i]) == "--data") dataDir = argv[i + 1];
     }
     std::string error;
-    auto items = LoadItemDatabaseFromFile(dataDir + "/items.json", &error);
-    auto data = items ? v2::LoadData(dataDir + "/v2", &error) : nullptr;
+    auto data = v2::LoadData(dataDir + "/v2", &error);
     V2Catalog catalog;
-    if (!data || !BuildV2Catalog(*data, items.get(), catalog, &error)) { std::fprintf(stderr, "Cannot load the data: %s\n", error.c_str()); return 2; }
+    if (!data || !BuildV2Catalog(*data, catalog, &error)) { std::fprintf(stderr, "Cannot load the data: %s\n", error.c_str()); return 2; }
     auto text = TextTable::FromFile(dataDir + "/text_en.json", &error);   // the catalog carries the display text too
     const ChampionDatabase* champions = catalog.champions.get();
 
@@ -135,7 +134,7 @@ int main(int argc, char** argv) {
         scenarios.push_back(v2);
     }
 
-    if (!Write(outDir + "/catalog.json", net::msg::Catalog(*champions, items.get(), catalog.traits.get(), catalog.encounters.get(), GameConfig{}.combat, text.get()))) { std::fprintf(stderr, "cannot write to %s\n", outDir.c_str()); return 2; }
+    if (!Write(outDir + "/catalog.json", net::msg::Catalog(*champions, catalog.items.get(), catalog.traits.get(), catalog.encounters.get(), GameConfig{}.combat, text.get()))) { std::fprintf(stderr, "cannot write to %s\n", outDir.c_str()); return 2; }
     std::string readme =
         "# Sample fights\n\n"
         "Real `combat` messages, exactly as `w2f_server` sends them (one JSON object per file), plus `catalog.json`, the `catalog` message that says what every id in them means (names, costs, presentation timings, the\n"

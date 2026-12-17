@@ -244,10 +244,10 @@ int main(int argc, char** argv) {
     if (matches < 1) matches = 1;
 
     std::string error;
-    auto items = LoadItemDatabaseFromFile(dataDir + "/items.json", &error);
-    auto v2data = items ? v2::LoadData(dataDir + "/v2", &error) : nullptr;
+    auto v2data = v2::LoadData(dataDir + "/v2", &error);
     V2Catalog catalog;
-    if (v2data && !BuildV2Catalog(*v2data, items.get(), catalog, &error)) v2data.reset();
+    if (v2data && !BuildV2Catalog(*v2data, catalog, &error)) v2data.reset();
+    const std::unique_ptr<ItemDatabase> items = std::move(catalog.items);
     const std::unique_ptr<ChampionDatabase> champions = std::move(catalog.champions);
     const std::unique_ptr<TraitDatabase> traits = std::move(catalog.traits);
     const std::unique_ptr<EncounterDatabase> encounters = std::move(catalog.encounters);

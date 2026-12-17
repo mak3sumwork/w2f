@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 
+#include "w2f/ChampionLoader.h"
 #include "w2f/PlayerManager.h"
 #include "w2f/Pve.h"
 
@@ -554,9 +555,38 @@ std::vector<PveDropEntry> Drops(const std::vector<v2::DropLine>& lines, const It
     return out;
 }
 
+// The match's view of one v2 item. Stats are copied (bots score items on them, tooltips show them); the effects stay in v2::Data.
+ItemDefinition ItemFrom(const v2::ItemDef& item) {
+    ItemDefinition d;
+    d.id = static_cast<ItemId>(item.id);
+    d.name = item.name;
+    const v2::Mods& s = item.stats;
+    d.stats.maxHp = I(s.Get(v2::Mod::health));
+    d.stats.armor = I(s.Get(v2::Mod::armor));
+    d.stats.magicResist = I(s.Get(v2::Mod::magicResist));
+    d.stats.attackDamage = I(s.Get(v2::Mod::attackDamage));
+    d.stats.abilityDamage = I(s.Get(v2::Mod::abilityPower));
+    d.stats.attackSpeedPercent = I(s.Get(v2::Mod::attackSpeed));
+    d.stats.critChance = I(s.Get(v2::Mod::critChance));
+    d.stats.manaRegenMilli = I(s.Get(v2::Mod::manaRegen) * 1000);
+    if (item.components.size() == 2) d.components = {static_cast<ItemId>(item.components[0]), static_cast<ItemId>(item.components[1])};
+    if (!item.trait.empty()) d.grantsTraits.push_back(item.trait);
+    if (item.kind == v2::ItemKind::Consumable) d.use = ItemUse::RemoveAllItems;   // the only v2 consumable is the Item Remover
+    d.engineEffects = !item.effects.Empty();
+    d.emblem = item.kind == v2::ItemKind::Emblem;
+    d.prototype = item.kind == v2::ItemKind::Prototype;
+    return d;
+}
+
 }  // namespace
 
-bool BuildV2Catalog(const v2::Data& data, const ItemDatabase* items, V2Catalog& out, std::string* error) {
+bool BuildV2Catalog(const v2::Data& data, V2Catalog& out, std::string* error) {
+    std::vector<ItemDefinition> itemDefs;
+    for (const auto& [id, item] : data.items) itemDefs.push_back(ItemFrom(item));
+    out.items = ItemDatabase::Create(std::move(itemDefs), error);
+    if (!out.items) return false;
+    const ItemDatabase* items = out.items.get();
+
     std::vector<ChampionDefinition> champions, monsters;
     for (const auto& [id, c] : data.champions) (c.monster ? monsters : champions).push_back(Definition(c));
     out.champions = ChampionDatabase::Create(std::move(champions), error);
@@ -577,7 +607,7 @@ bool BuildV2Catalog(const v2::Data& data, const ItemDatabase* items, V2Catalog& 
         traits.push_back(std::move(d));
     }
     out.traits = TraitDatabase::Create(std::move(traits), error);
-    if (!out.traits || !ValidateChampionTraits(*out.champions, *out.traits, error)) return false;
+    if (!out.traits || !ValidateChampionTraits(*out.champions, *out.traits, error) || !ValidateItemTraits(*items, *out.traits, error)) return false;
 
     std::vector<EncounterDefinition> encounters;
     for (const v2::Encounter& e : data.encounters) {
@@ -640,7 +670,11 @@ std::vector<CombatOutcome> V2CombatSimulator::Simulate(const CombatContext& cont
                 if (unit.location != LocationType::Board || unit.champion == nullptr) continue;
                 if (data_.Champion(unit.champion->id) == nullptr) continue;   // not a v2 champion (old roster data): it sits out
                 const HexCoord at = BoardToArena(unit.x, unit.y, team == 0 ? ArenaSide::Home : ArenaSide::Away);
-                board.push_back(v2::Placement{unit.champion->id, unit.starLevel, at.x, at.y, unit.id, {}, 0});
+                std::vector<int> carried;
+                for (ItemId item : unit.items) {
+                    if (item != 0 && data_.Item(static_cast<int>(item)) != nullptr) carried.push_back(static_cast<int>(item));
+                }
+                board.push_back(v2::Placement{unit.champion->id, unit.starLevel, at.x, at.y, unit.id, std::move(carried), 0});
                 ids.push_back(unit.id);
             }
         }

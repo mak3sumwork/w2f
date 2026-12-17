@@ -4894,13 +4894,13 @@ static void TestNajmiWinLoseLoop() {
 // whole bot matches run on the v2 simulator to the end, with valid logs, the same way twice.
 void TestV2Match() {
     std::string error;
-    auto items = LoadItemDatabaseFromFile(std::string(W2F_DATA_DIR) + "/items.json", &error);
     auto data = v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &error);
-    CHECK(items != nullptr && data != nullptr);
-    if (!items || !data) return;
+    CHECK(data != nullptr);
+    if (!data) return;
     V2Catalog catalog;
-    CHECK(BuildV2Catalog(*data, items.get(), catalog, &error));
-    if (!catalog.champions) return;
+    CHECK(BuildV2Catalog(*data, catalog, &error));
+    if (!catalog.champions || !catalog.items) return;
+    const ItemDatabase* items = catalog.items.get();
     int pooled = 0, special = 0;
     for (const ChampionDefinition& c : catalog.champions->All()) (c.IsPooled() ? pooled : special) += 1;
     CHECK(pooled == 36 && special == 5);
@@ -4910,7 +4910,7 @@ void TestV2Match() {
         GameConfig cfg;
         cfg.match.planningTicks = 60;
         cfg.match.resolutionTicks = 30;
-        auto match = MatchManager::Create(cfg, *catalog.champions, seed, std::make_unique<V2CombatSimulator>(*data), &error, items.get(),
+        auto match = MatchManager::Create(cfg, *catalog.champions, seed, std::make_unique<V2CombatSimulator>(*data), &error, items,
                                           catalog.encounters.get(), nullptr, catalog.traits.get());
         CHECK(match != nullptr);
         if (!match) return;
@@ -4940,6 +4940,36 @@ void TestV2Match() {
         CHECK(!logs.bad);
         CHECK(match->VerifyPoolIntegrity());
     };
+    // The v2 items: the catalog's item database is data/v2/items.json (Roblox ids), and a unit's items reach the fight.
+    CHECK(items->Find(25) != nullptr && items->FindCombination(3, 3) == items->Find(25));            // Coregons Sword x2 = Soul's Sword
+    CHECK(items->FindCombination(46, 1) != nullptr && items->FindCombination(46, 1)->grantsTraits == std::vector<std::string>{"Helios"});
+    CHECK(items->Find(70) != nullptr && items->Find(70)->use == ItemUse::RemoveAllItems);
+    CHECK(items->Find(102) != nullptr && items->Find(102)->prototype && items->Find(57)->emblem && items->Find(57)->grantsTraits.empty());
+    {
+        const auto fight = [&](ItemId item) {
+            SharedChampionPool pool(*catalog.champions, PoolConfig{});
+            PlayerManager players(2, PlayerConfig{}, ShopConfig{}, pool, 1, nullptr, items);
+            for (PlayerId seat : {PlayerId{0}, PlayerId{1}}) {
+                PlayerState* p = players.Get(seat);
+                CHECK(p->AcquireUnit(catalog.champions->Find(9017), 0, 2) == ActionResult::Ok);   // Bone, 2 stars, on the bench
+                const UnitId unit = p->Roster().Units()[0].id;
+                CHECK(p->TryMoveUnit(unit, LocationType::Board, 3, 3) == ActionResult::Ok);
+                if (seat == 0 && item != 0) CHECK(p->AddItemToBag(item) && p->TryEquipItem(unit, item) == ActionResult::Ok);
+            }
+            std::vector<Matchup> matchups(1);
+            matchups[0].home = 0;
+            matchups[0].away = 1;
+            CombatContext ctx{1, 99, players, matchups, 30 * 125, catalog.encounters.get(), catalog.champions.get()};
+            V2CombatSimulator sim(*data);
+            const std::vector<CombatOutcome> out = sim.Simulate(ctx);
+            CHECK(out.size() == 1 && !out[0].log.events.empty());
+            return out.empty() ? 0ull : out[0].log.checksum;
+        };
+        const std::uint64_t bare = fight(0), armed = fight(25);
+        CHECK(bare != 0 && armed != 0 && bare != armed);   // the Soul's Sword changes the fight
+        CHECK(armed == fight(25));                         // deterministically
+    }
+
     std::uint64_t a = 14695981039346656037ull, b = a;
     int fightsA = 0, fightsB = 0;
     play(7, a, fightsA);

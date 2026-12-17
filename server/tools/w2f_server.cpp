@@ -177,13 +177,11 @@ int main(int argc, char** argv) {
 
     // ---- game data: a bad file stops the server with the exact location of the mistake ----
     std::string error;
-    // The roster, traits, creep rounds and fights come from data/v2 (the v2 engine, V2Combat.h). Items are still the old items.json until A3
-    // ports the v2 items into the match.
-    auto items = LoadItemDatabaseFromFile(opt.dataDir + "/items.json", &error);
-    if (!items) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
+    // The roster, traits, items, creep rounds and fights come from data/v2 (the v2 engine, V2Combat.h).
     auto v2data = v2::LoadData(opt.dataDir + "/v2", &error);
     V2Catalog catalog;
-    if (!v2data || !BuildV2Catalog(*v2data, items.get(), catalog, &error)) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
+    if (!v2data || !BuildV2Catalog(*v2data, catalog, &error)) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
+    const std::unique_ptr<ItemDatabase> items = std::move(catalog.items);
     const std::unique_ptr<ChampionDatabase> champions = std::move(catalog.champions);
     const std::unique_ptr<TraitDatabase> traits = std::move(catalog.traits);
     const std::unique_ptr<EncounterDatabase> encounters = std::move(catalog.encounters);
