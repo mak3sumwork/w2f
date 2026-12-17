@@ -100,6 +100,7 @@ enum class CombatEventType : std::uint8_t {
     // v2 engine (V2Combat.h has the fields): appended only, the numbers are in the stream.
     UnitOut, UnitReturn, Revive, MaxHpChanged, AreaEffect, ZoneMarked, TrapPlaced, PassiveTriggered, Rally, StatSteal, Grow
 };
+constexpr CombatEventType kLastCombatEventType = CombatEventType::Grow;   // move it when a type is appended (snapshots reject anything past it)
 
 // CombatEvent::flags
 constexpr std::uint8_t kFlagCrit = 1;     // Damage: was a critical hit

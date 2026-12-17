@@ -6,7 +6,6 @@ Everything lives in `server/`. Two equivalent front doors:
 |---|---|---|
 | build + test | `make test` | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build && ctest --test-dir build --output-on-failure` |
 | server | `make server` → `build/w2f_server` | target `w2f_server` |
-| demo match | `make demo SEED=7` | target `w2f_demo` |
 
 Debug builds use AddressSanitizer (+ UndefinedBehaviorSanitizer on clang / gcc) by default; `-DW2F_SANITIZE=OFF` turns them off,
 `-DW2F_WERROR=ON` makes warnings errors, `-DW2F_UE_COMPAT=ON` builds without C++ exceptions and RTTI, the way Unreal Engine compiles game code.

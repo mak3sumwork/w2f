@@ -14,12 +14,9 @@ Run from `server/`.
 | Build the server | `make server` → `./build/w2f_server [--port N] [--bind ADDR] [--players 2..8] [--bots N] [--data DIR] [--seed N] [--autosave FILE] [--resume FILE] [--join-code CODE] [--fast]` |
 | Matchmaking server (many matches, players queue from the client) | `./build/w2f_server --queue [--fill-seconds 30] [--accounts accounts.json] [--fast] [--max-connections 4096]` (commands `queue` bots/normal, `leave_queue`, `leave_match`; docs/network-protocol.md "Matchmaking"); the UE client (`-w2flive`) shows its home screen / play / queue |
 | Play 1 human vs 7 AI locally | `./build/w2f_server --bots 7` (add `--fast` for 4 s planning rounds), then open `client/index.html` in a browser and press Connect (see `client/README.md`) |
-| Headless 8-player demo match | `make demo SEED=7` (`W2F_ROSTER_ONLY=1` sells only the real 30 champions; `W2F_NO_DRILL=1` skips the crash-recovery drill) |
 | Bulk balance simulator (300 matches in ~20 s: win rates by champion / synergy, fight lengths) | `make balance ARGS="--matches 300 --seed 1000"` (docs/balance.md) |
-| Equal-gold duels: every trait tier and every champion against random boards of the same costs (what the bots never build: high breakpoints) | `make ladder ARGS="--fights 1000 --mode both"` (tools/trait_ladder.cpp, docs/balance.md "Demo 1.7"; Nature's plants are not simulated there) |
 | Regenerate the placeholder 3D models for UE (docs/blockouts/, glTF, from data/) | `make blockouts` |
 | Re-record the sample combat logs for the UE5 developers (docs/sample_fights/) | `make sample-fights` |
-| Re-record the golden fights after an INTENDED combat / data change | `make golden` (tests/golden/fights.golden) |
 | Run several matches / deploy | `scripts/run_matches.sh`, `Dockerfile`, `docker-compose.yml` (docs/deploy.md) |
 | Clean | `make clean` |
 | CMake (what CI and Windows use) | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build && ctest --test-dir build --output-on-failure` |
@@ -127,4 +124,7 @@ Whenever we lock down a major engine mechanic, rule or convention (a new primiti
   `BoardToArena`, champions not in data/v2 sit out) and converts the v2 log into CombatEvents; the mapping and the 11 appended event types (UnitOut..Grow) are listed in the header.
   ShieldEnded / StatusEnded are derived (expiry or used up; a death clears them silently; nothing ends after `endTick`). Damage.amount = lost + absorbed. Takedowns = enemy damage in the last 90 ticks or the killer.
   `BuildV2Catalog` = the match roster / traits (counts + ids only, `TraitDefinition::v2`) / creep rounds from data/v2; trait ids: `TRAIT_IDS` in `tools/port_v2.py`.
-  `w2f_server`, `w2f_balance`, `make sample-fights` use v2 unless `--old-engine`. `make test-v2` also checks every converted stream (ticks, spawns, HP arithmetic, shields, deaths, determinism).
+  `w2f_server`, `w2f_balance`, `make sample-fights` use v2. `make test-v2` also checks every converted stream (ticks, spawns, HP arithmetic, shields, deaths, determinism).
+* **Old engine deleted (2026-12-18):** `CombatSimulator.{h,cpp}`, the golden fights, `w2f_demo`, `w2f_ladder` and every test that ran an old-engine fight are gone; v2 (`V2Combat.h`) is the only
+  simulator. data/champions.json, traits.json and pve.json moved to `tests/data/prev2_*.json`: only the old match-origin tests (MatchTraits, until A2) and the old champion-file loader tests use them.
+  Still old until A3: `data/items.json` + the ability/effect data model (`Ability.h`, ChampionLoader's champion parsing) the items and those tests use. Snapshots accept event types up to `kLastCombatEventType`.

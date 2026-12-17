@@ -8,7 +8,7 @@
 #   cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DW2F_SANITIZE=OFF
 #
 # Layout (unchanged): src/ + include/w2f/  = the engine (rules, combat simulation, shop, economy). It knows NOTHING about networking or
-# Unreal; the isolation test in ctest fails if that ever changes.  net/ = sockets, WebSocket, lobby, protocol.  tools/ = server + demo.
+# Unreal; the isolation test in ctest fails if that ever changes.  net/ = sockets, WebSocket, lobby, protocol.  tools/ = server + tools.
 
 cmake_minimum_required(VERSION 3.16)
 project(w2f VERSION 0.11.0 LANGUAGES CXX)
@@ -74,7 +74,6 @@ endif()
 set(W2F_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(W2F_TEST_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 set(W2F_SCHEMA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/docs/schemas")
-set(W2F_GOLDEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
 
 # ---- the engine: headless, integer-only, deterministic; no networking ---------------------------------------------------------------------
 file(GLOB W2F_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
@@ -93,13 +92,12 @@ endif()
 
 find_package(Threads REQUIRED)
 
-# ---- tests, demo, server -----------------------------------------------------------------------------------------------------------------
+# ---- tests, server -----------------------------------------------------------------------------------------------------------------
 function(w2f_data_defs target)
   target_compile_definitions(${target} PRIVATE
     W2F_DATA_DIR="${W2F_DATA_DIR}"
     W2F_TEST_DATA_DIR="${W2F_TEST_DATA_DIR}"
-    W2F_SCHEMA_DIR="${W2F_SCHEMA_DIR}"
-    W2F_GOLDEN_DIR="${W2F_GOLDEN_DIR}")
+    W2F_SCHEMA_DIR="${W2F_SCHEMA_DIR}")
 endfunction()
 
 # The engine's own tests link ONLY the engine: if the engine ever needed the network layer, this would stop linking.
@@ -113,10 +111,6 @@ target_include_directories(w2f_net_tests PRIVATE tests/support)
 target_link_libraries(w2f_net_tests PRIVATE w2f_net Threads::Threads)
 w2f_data_defs(w2f_net_tests)
 
-add_executable(w2f_demo tools/sim_demo.cpp)
-target_include_directories(w2f_demo PRIVATE tests/support)
-target_link_libraries(w2f_demo PRIVATE w2f_engine)
-w2f_data_defs(w2f_demo)
 
 add_executable(w2f_server tools/w2f_server.cpp)
 target_link_libraries(w2f_server PRIVATE w2f_net)
@@ -135,6 +129,7 @@ enable_testing()
 add_test(NAME isolation
          COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_isolation.cmake)
 add_test(NAME engine COMMAND w2f_tests)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/build)   # the net tests write scratch files under build/ (as `make` runs them from server/)
 add_test(NAME net COMMAND w2f_net_tests)
 add_test(NAME v2_parity COMMAND w2f_v2_parity ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/v2_parity/data ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/v2_parity)
 add_test(NAME balance_smoke COMMAND w2f_balance --matches 2)   # the tool runs and reads the production data

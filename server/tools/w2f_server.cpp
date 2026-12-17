@@ -61,7 +61,6 @@ struct Options {
     bool queue = false;  // matchmaking: many matches at once, players queue from the client (QueueServer)
     int fillSeconds = 30;   // --queue: a normal queue starts with AI players in the empty seats after this long
     std::string accounts;   // --queue --accounts FILE: player accounts (log in, profile, match history, friends, ranked) kept in FILE
-    bool oldEngine = false;   // --old-engine: the pre-v2 roster and combat engine (data/champions.json ...)
     int maxConnections = 0;   // open sockets at once; 0 = the default: 4096 for --queue (64 matches x 8 seats and the players on their home screens), 64 for one lobby
 };
 
@@ -80,7 +79,6 @@ bool ParseArgs(int argc, char** argv, Options& o) {
         else if (a == "--data") { if (!(v = value("--data"))) return false; o.dataDir = v; }
         else if (a == "--seed") { if (!(v = value("--seed"))) return false; o.seed = std::strtoull(v, nullptr, 10); }
         else if (a == "--fast") { o.fast = true; }
-        else if (a == "--old-engine") { o.oldEngine = true; }
         else if (a == "--queue") { o.queue = true; }
         else if (a == "--fill-seconds") { if (!(v = value("--fill-seconds"))) return false; o.fillSeconds = std::atoi(v); }
         else if (a == "--accounts") { if (!(v = value("--accounts"))) return false; o.accounts = v; }
@@ -90,7 +88,7 @@ bool ParseArgs(int argc, char** argv, Options& o) {
         else if (a == "--autosave") { if (!(v = value("--autosave"))) return false; o.autosave = v; }
         else if (a == "--max-connections") { if (!(v = value("--max-connections"))) return false; o.maxConnections = std::atoi(v); }
         else {
-            std::fprintf(stderr, "unknown option %s\nusage: w2f_server [--port N] [--bind ADDR] [--players 2..8] [--bots 0..players-1] [--data DIR] [--seed N] [--autosave FILE] [--resume FILE] [--join-code CODE] [--fast] [--old-engine] [--give-items] [--max-connections N] [--queue [--fill-seconds N] [--accounts FILE]]\n", a.c_str());
+            std::fprintf(stderr, "unknown option %s\nusage: w2f_server [--port N] [--bind ADDR] [--players 2..8] [--bots 0..players-1] [--data DIR] [--seed N] [--autosave FILE] [--resume FILE] [--join-code CODE] [--fast] [--give-items] [--max-connections N] [--queue [--fill-seconds N] [--accounts FILE]]\n", a.c_str());
             return false;
         }
     }
@@ -179,32 +177,16 @@ int main(int argc, char** argv) {
 
     // ---- game data: a bad file stops the server with the exact location of the mistake ----
     std::string error;
-    // v2 (default): the roster, traits, creep rounds and fights come from data/v2 (the v2 engine, V2Combat.h). Items are still the
-    // old items.json until A3 ports the v2 items into the match.
+    // The roster, traits, creep rounds and fights come from data/v2 (the v2 engine, V2Combat.h). Items are still the old items.json until A3
+    // ports the v2 items into the match.
     auto items = LoadItemDatabaseFromFile(opt.dataDir + "/items.json", &error);
     if (!items) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
-    std::unique_ptr<v2::Data> v2data;
+    auto v2data = v2::LoadData(opt.dataDir + "/v2", &error);
     V2Catalog catalog;
-    std::unique_ptr<ChampionDatabase> champions;
-    std::unique_ptr<TraitDatabase> traits;
-    std::unique_ptr<EncounterDatabase> encounters;
-    if (!opt.oldEngine) {
-        v2data = v2::LoadData(opt.dataDir + "/v2", &error);
-        if (!v2data || !BuildV2Catalog(*v2data, items.get(), catalog, &error)) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
-        champions = std::move(catalog.champions);
-        traits = std::move(catalog.traits);
-        encounters = std::move(catalog.encounters);
-    } else {
-        champions = LoadChampionDatabaseFromFile(opt.dataDir + "/champions.json", &error);
-        if (!champions) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
-        traits = LoadTraitDatabaseFromFile(opt.dataDir + "/traits.json", &error);
-        if (!traits || !ValidateChampionTraits(*champions, *traits, &error) || !ValidateItemTraits(*items, *traits, &error)) {
-            std::fprintf(stderr, "Cannot start: %s\n", error.c_str());
-            return 2;
-        }
-        encounters = LoadEncounterDatabaseFromFile(opt.dataDir + "/pve.json", champions.get(), items.get(), &error);
-        if (!encounters) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
-    }
+    if (!v2data || !BuildV2Catalog(*v2data, items.get(), catalog, &error)) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
+    const std::unique_ptr<ChampionDatabase> champions = std::move(catalog.champions);
+    const std::unique_ptr<TraitDatabase> traits = std::move(catalog.traits);
+    const std::unique_ptr<EncounterDatabase> encounters = std::move(catalog.encounters);
     auto motherNature = LoadMotherNatureDatabaseFromFile(opt.dataDir + "/mother_nature.json", items.get(), &error);
     if (!motherNature) { std::fprintf(stderr, "Cannot start: %s\n", error.c_str()); return 2; }
 

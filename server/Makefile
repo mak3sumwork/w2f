@@ -1,6 +1,6 @@
 CXX      ?= clang++
 CXXFLAGS ?= -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Wshadow -Wconversion -fsanitize=address,undefined
-DEFINES  := -DW2F_DATA_DIR='"$(CURDIR)/data"' -DW2F_TEST_DATA_DIR='"$(CURDIR)/tests/data"' -DW2F_SCHEMA_DIR='"$(CURDIR)/docs/schemas"' -DW2F_GOLDEN_DIR='"$(CURDIR)/tests/golden"'
+DEFINES  := -DW2F_DATA_DIR='"$(CURDIR)/data"' -DW2F_TEST_DATA_DIR='"$(CURDIR)/tests/data"' -DW2F_SCHEMA_DIR='"$(CURDIR)/docs/schemas"'
 
 # Two libraries, kept apart on purpose:
 #   engine  = src/ + include/w2f/          the game rules. Knows nothing about networking; compiled WITHOUT net's include path.
@@ -17,14 +17,13 @@ HDR        := $(wildcard include/w2f/*.h) $(wildcard net/include/w2f/net/*.h) $(
 
 TEST     := build/w2f_tests
 NET_TEST := build/w2f_net_tests
-DEMO     := build/w2f_demo
 SERVER   := build/w2f_server
 BALANCE  := build/w2f_balance
 RECORD   := build/w2f_record_fights
 V2PARITY := build/w2f_v2_parity
 
-.PHONY: all test test-quiet test-engine test-net test-v2 check-isolation demo server server-release balance ladder golden sample-fights blockouts crafted clean
-all: $(TEST) $(NET_TEST) $(V2PARITY) $(DEMO) $(SERVER)
+.PHONY: all test test-quiet test-engine test-net test-v2 check-isolation server server-release balance sample-fights blockouts crafted clean
+all: $(TEST) $(NET_TEST) $(V2PARITY) $(SERVER)
 
 build/engine/%.o: src/%.cpp $(HDR)
 	@mkdir -p build/engine
@@ -49,9 +48,6 @@ test-v2: $(V2PARITY)
 $(NET_TEST): $(ENGINE_OBJ) $(NET_OBJ) net/tests/net_tests.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) -pthread $(NET_INC) $(TEST_INC) $(DEFINES) net/tests/net_tests.cpp $(NET_OBJ) $(ENGINE_OBJ) -o $@
 
-$(DEMO): $(ENGINE_OBJ) tools/sim_demo.cpp $(HDR)
-	$(CXX) $(CXXFLAGS) $(ENGINE_INC) $(TEST_INC) $(DEFINES) tools/sim_demo.cpp $(ENGINE_OBJ) -o $@
-
 $(SERVER): $(ENGINE_OBJ) $(NET_OBJ) tools/w2f_server.cpp $(HDR)
 	$(CXX) $(CXXFLAGS) $(NET_INC) $(DEFINES) tools/w2f_server.cpp $(NET_OBJ) $(ENGINE_OBJ) -o $@
 
@@ -63,10 +59,6 @@ check-isolation:
 
 test-engine: check-isolation $(TEST)
 	./$(TEST)
-
-# Re-record the golden fights (tests/golden/fights.golden) after an INTENDED change to the combat rules or the champion / trait / item data.
-golden: $(TEST)
-	./$(TEST) --update-golden
 
 test-net: $(NET_TEST)
 	./$(NET_TEST)
@@ -119,25 +111,5 @@ $(SERVER_RELEASE): $(ENGINE_SRC) $(NET_SRC) tools/w2f_server.cpp $(HDR)
 	$(CXX) $(BALANCE_FLAGS) -pthread $(NET_INC) tools/w2f_server.cpp $(NET_SRC) $(ENGINE_SRC) -o $@
 server-release: $(SERVER_RELEASE)
 
-# Controlled equal-gold fights (demo 1.7): every trait tier and every champion against boards of the same costs (tools/trait_ladder.cpp, docs/balance.md).
-#   make ladder ARGS="--fights 400 --mode traits"
-LADDER := build/w2f_ladder
-$(LADDER): $(ENGINE_SRC) tools/trait_ladder.cpp $(HDR)
-	@mkdir -p build
-	$(CXX) $(BALANCE_FLAGS) $(ENGINE_INC) $(DEFINES) tools/trait_ladder.cpp $(ENGINE_SRC) -o $@
-ladder: $(LADDER)
-	./$(LADDER) $(ARGS)
-
-# Headless 8-player match (7 bots + 1 scripted seat): `make demo`, `make demo SEED=7`, or with another data file:
-# `make demo SEED=7 DATA=path/to/champions.json`
-SEED ?= 2024
-DATA ?= $(CURDIR)/data/champions.json
-TRAITS ?= $(CURDIR)/data/traits.json
-demo: $(DEMO)
-	./$(DEMO) $(SEED) $(DATA) $(TRAITS)
-
 clean:
 	rm -rf build
-
-build/next: tests/next.cpp $(ENGINE_OBJ) $(HDR)
-	$(CXX) $(CXXFLAGS) $(ENGINE_INC) $(TEST_INC) $(DEFINES) tests/next.cpp $(ENGINE_OBJ) -o $@

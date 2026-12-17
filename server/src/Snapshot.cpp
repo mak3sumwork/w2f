@@ -172,7 +172,7 @@ bool ReadEvent(ByteReader& r, CombatEvent& e) {
     e.kind = static_cast<std::uint8_t>(r.U8());
     e.shape = static_cast<std::uint8_t>(r.U8());
     e.size = static_cast<std::uint8_t>(r.U8());
-    if (type > static_cast<std::uint32_t>(CombatEventType::Overtime)) return false;
+    if (type > static_cast<std::uint32_t>(kLastCombatEventType)) return false;
     e.type = static_cast<CombatEventType>(type);
     return r.ok();
 }

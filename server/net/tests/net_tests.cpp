@@ -30,7 +30,6 @@
 
 #include "SampleData.h"
 #include "w2f/ChampionLoader.h"
-#include "w2f/CombatSimulator.h"
 #include "w2f/Json.h"
 #include "w2f/Rng.h"
 #include <fstream>
@@ -38,6 +37,8 @@
 #include "w2f/net/Encoding.h"
 #include "w2f/net/Messages.h"
 #include "w2f/net/ResumeFile.h"
+#include "w2f/V2Combat.h"
+#include "w2f/V2Data.h"
 #include "w2f/net/GameServer.h"
 #include "w2f/net/Accounts.h"
 #include "w2f/net/Encoding.h"
@@ -516,9 +517,10 @@ struct FakeTransport : IServerTransport {
 };
 
 struct Rig {
-    std::unique_ptr<ChampionDatabase> champions = sample::MakeCombatDatabase();
+    std::unique_ptr<v2::Data> v2data;            // the real fights: data/v2 on the v2 engine
+    std::unique_ptr<ChampionDatabase> champions;
     std::unique_ptr<ItemDatabase> items;
-    std::unique_ptr<TraitDatabase> traits = sample::LoadProductionTraits();
+    std::unique_ptr<TraitDatabase> traits;
     std::unique_ptr<EncounterDatabase> encounters;
     std::unique_ptr<TextTable> display = TextTable::FromFile(sample::ProductionTextPath());
     GameData data;
@@ -532,8 +534,15 @@ struct Rig {
     explicit Rig(int seats, const std::function<void(GameData&, GameServerConfig&)>& tweak = {}, const std::string& itemsPath = sample::ProductionItemsPath()) {
         std::string err;
         items = w2f::LoadItemDatabaseFromFile(itemsPath, &err);
-        encounters = w2f::LoadEncounterDatabaseFromFile(sample::ProductionPvePath(), champions.get(), items.get(), &err);
+        v2data = items ? v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &err) : nullptr;
+        V2Catalog catalog;
+        if (v2data && BuildV2Catalog(*v2data, items.get(), catalog, &err)) {
+            champions = std::move(catalog.champions);
+            traits = std::move(catalog.traits);
+            encounters = std::move(catalog.encounters);
+        }
         if (!champions || !items || !traits || !encounters) std::printf("  Rig data failed to load: %s\n", err.c_str());
+        data.v2 = v2data.get();
         data.champions = champions.get();
         data.items = items.get();
         data.traits = traits.get();
@@ -1398,7 +1407,7 @@ static void TestNetworkedMatchEqualsBareEngine() {
     GameConfig gc = r.data.config;
     gc.match.playerCount = 2;
     std::string err;
-    auto bare = MatchManager::Create(gc, *r.champions, r.cfg.seed, std::make_unique<CombatSimulator>(gc.combat, r.traits.get(), r.items.get()), &err, r.items.get(), r.encounters.get(),
+    auto bare = MatchManager::Create(gc, *r.champions, r.cfg.seed, std::make_unique<V2CombatSimulator>(*r.v2data), &err, r.items.get(), r.encounters.get(),
                                      nullptr, r.traits.get());
     CHECK(bare != nullptr);
     if (!bare) return;

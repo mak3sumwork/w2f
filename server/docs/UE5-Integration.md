@@ -344,7 +344,7 @@ JSON numbers arrive as doubles in UE: unit ids fit exactly (they are below 2^32)
 * `w2f_server --bots 7 --fast` gives a match with 4-second planning phases against 7 bots: a full game in about 15 minutes.
 * **`docs/sample_fights/`** has four real `combat` messages (a melee brawl; ranged projectiles with poison, drain and burn; spell areas; a fight that goes into overtime) and `catalog.json`. Build and test the offline 3D viewer against them
   before any WebSocket exists; each file's `checksum` lets you verify your parsing (section 7.7 was checked against these files). Regenerate with `make sample-fights`.
-* `tests/golden/fights.golden` lists the checksums of twelve fixed fights; the same log always has the same checksum, on every platform.
+* `tests/data/v2_parity` holds 300 fixed fights checked fight by fight (`make test-v2`); the same log always has the same checksum, on every platform.
 
 ## 11. What is *not* in the log
 The log has no camera, no sound, no model or animation names and no localisation: those belong to your client, keyed by champion / ability ids from the catalog. Ability *text* (descriptions) is not in the

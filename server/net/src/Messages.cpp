@@ -12,6 +12,7 @@ const char* kEventTypeNames[] = {"Spawn", "Move", "Attack", "Damage", "Death", "
                                  "StatusEnded", "ManaChanged", "Heal", "TraitActivated", "Teleport", "SpellInterrupted", "Overtime",
                                  "UnitOut", "UnitReturn", "Revive", "MaxHpChanged", "AreaEffect", "ZoneMarked", "TrapPlaced", "PassiveTriggered",
                                  "Rally", "StatSteal", "Grow"};
+static_assert(sizeof(kEventTypeNames) / sizeof(kEventTypeNames[0]) == static_cast<std::size_t>(kLastCombatEventType) + 1, "a name for every combat event type");
 
 const char* LocationName(LocationType l) {
     switch (l) {

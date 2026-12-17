@@ -11,12 +11,12 @@ Repo `github.com/mak3sumwork/w2f`, branch `main`. Design source: `W2F_GameDesign
 ## Commands (run from `server/`)
 * `make test-quiet` — engine + network tests in parallel, only warnings/failures + one summary line (full log: `build/test.log`). Use this.
 * `make test` — same, full output (~90 s). `make test-engine` / `make test-net` — one half. `make check-isolation` — engine has no networking.
-* `make server` → `./build/w2f_server --bots 7 [--fast]`, then open `client/index.html`. `make golden` re-records golden fights after an INTENDED combat/data change.
+* `make server` → `./build/w2f_server --bots 7 [--fast]`, then open `client/index.html`. `make test-v2` = the v2 engine vs the Luau engine (parity).
 * CMake (CI, Windows): `cmake -S . -B build && cmake --build build && ctest --test-dir build`. More commands: `docs/history.md`.
 
 ## Layout
-`server/src` + `include/w2f` = engine (no networking) · `server/net` = sockets, WebSocket, lobby, protocol · `server/tools` = server, demo, balance sim ·
-`server/tests` = CHECK-macro runner, golden fights, frozen designer data · `server/data` = production JSON · `client/index.html` = browser test client ·
+`server/src` + `include/w2f` = engine (no networking) · `server/net` = sockets, WebSocket, lobby, protocol · `server/tools` = server, balance sim, sample fights, data port ·
+`server/tests` = CHECK-macro runner, v2 parity fixture, frozen pre-v2 data · `server/data` = production JSON · `client/index.html` = browser test client ·
 UE5 client project: `~/W2F/work2fightgame/work2fightgame`.
 
 ## Architecture rules

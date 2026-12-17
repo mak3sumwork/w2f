@@ -103,13 +103,7 @@ Aureon) are 2-3x as common in long fights. Left for the full balance pass: Faire
 Two yardsticks now. `make balance` (bot matches, above) mixes a champion's power with how the bots play it, and the bots almost never build a trait past its
 first breakpoints (out of ~8,000 final boards Helios (5) came up 39 times, Coregons (6) never). So there is a second tool:
 
-**`make ladder ARGS="--fights 1000 --mode both"`** (`tools/trait_ladder.cpp`, `build/w2f_ladder`, ~1 min): fights between two boards of **exactly the same gold, cost by cost**.
-* `traits`: for every trait tier, board A holds that many different trait champions (a prismatic tier gets one emblem holder; a tier with too few champions gets
-  emblems on fillers), filled to 8 units (or the tier's count) with random others; board B is one random champion of the same cost for each of A's units. A's win
-  rate is the tier's worth: 50% = nothing.
-* `champions`: the champion + 7 random others against the same costs at random.
-* 1- to 3-costs are 2-star, 4- and 5-costs 1-star; tanks stand in front. `--items` adds a random finished item per unit. **Nature's plants are not fielded** (the
-  match puts them on the board, not the duel), so read Nature from `make balance`. At 400 fights a rate moves about +-5 points between seeds; use 1,000.
+*(The equal-gold ladder tool, `make ladder`, ran on the old engine and was deleted with it on 2026-12-18.)*
 
 ### Rules changed
 * **Sudden death** (`CombatConfig::overtimeHealingCutPercent` 50, `overtimeDamageRampPercent` 10): in overtime heals and shields received are halved and every

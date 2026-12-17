@@ -46,21 +46,19 @@ constexpr w2f::AbilityId kAbilityRocketStrike = 3;
 constexpr w2f::AbilityId kAbilityDynoShield = 4;
 constexpr w2f::AbilityId kAbilityExploit = 5;
 
-inline std::string ProductionDataPath() { return std::string(W2F_DATA_DIR) + "/champions.json"; }
+// The pre-v2 roster / traits / creep rounds, frozen when the old engine was deleted (2026-12-18): the old match-origin rules are tested on them until A2.
+inline std::string ProductionDataPath() { return std::string(W2F_TEST_DATA_DIR) + "/prev2_champions.json"; }
 // The item tests used to run on a separate expressiveness-proof file; the real data/items.json now carries every item of the design doc.
 inline std::string Phase10ItemsPath() { return std::string(W2F_DATA_DIR) + "/items.json"; }
-inline std::string ProductionPvePath() { return std::string(W2F_DATA_DIR) + "/pve.json"; }
+inline std::string ProductionPvePath() { return std::string(W2F_TEST_DATA_DIR) + "/prev2_pve.json"; }
 inline std::string ProductionItemsPath() { return std::string(W2F_DATA_DIR) + "/items.json"; }
 inline std::string ProductionMotherNaturePath() { return std::string(W2F_DATA_DIR) + "/mother_nature.json"; }
 inline std::string ProductionTextPath() { return std::string(W2F_DATA_DIR) + "/text_en.json"; }
-inline std::string ProductionTraitsPath() { return std::string(W2F_DATA_DIR) + "/traits.json"; }
+inline std::string ProductionTraitsPath() { return std::string(W2F_TEST_DATA_DIR) + "/prev2_traits.json"; }
 // The designer's numbers, frozen before the balance pass (see the header of tests/data/designer_spec_champions.json): what the mechanics tests use.
 inline std::string SpecChampionsPath() { return std::string(W2F_TEST_DATA_DIR) + "/designer_spec_champions.json"; }
 inline std::string SpecTraitsPath() { return std::string(W2F_TEST_DATA_DIR) + "/designer_spec_traits.json"; }
 inline std::string LegacyRosterPath() { return std::string(W2F_TEST_DATA_DIR) + "/phase4_roster.json"; }
-inline std::string OldBairaPath() { return std::string(W2F_TEST_DATA_DIR) + "/baira_until_2026_09.json"; }   // her pre-Sept-2026 design, for the mechanics tests
-inline std::string OldCylaPath() { return std::string(W2F_TEST_DATA_DIR) + "/cyla_until_2026_09.json"; }     // her mana rocket, before Fishbones
-inline std::string LegacyTraitsPath() { return std::string(W2F_TEST_DATA_DIR) + "/traits_until_2026_09.json"; }   // the synergies before trait system v2
 
 inline ChampionDefinition Def(w2f::ChampionId id, const char* name, int cost) {
     ChampionDefinition d;
@@ -86,15 +84,7 @@ inline std::vector<ChampionDefinition> LoadRosterFile(const std::string& path) {
     return db->All();
 }
 
-// The production trait / synergy data (data/traits.json). Prints the loader's error and returns nullptr on failure.
-// The synergies as they were until September 2026 (the mechanics tests written against them still run on them).
-inline std::unique_ptr<w2f::TraitDatabase> LoadLegacyTraits() {
-    std::string error;
-    auto traits = w2f::LoadTraitDatabaseFromFile(LegacyTraitsPath(), &error);
-    if (!traits) std::printf("LoadLegacyTraits failed: %s\n", error.c_str());
-    return traits;
-}
-
+// The pre-v2 trait / synergy data (tests/data/prev2_traits.json). Prints the loader's error and returns nullptr on failure.
 inline std::unique_ptr<w2f::TraitDatabase> LoadProductionTraits() {
     std::string error;
     auto traits = w2f::LoadTraitDatabaseFromFile(ProductionTraitsPath(), &error);

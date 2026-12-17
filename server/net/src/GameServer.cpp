@@ -6,7 +6,6 @@
 #include <unordered_map>
 
 #include "w2f/AIBotController.h"
-#include "w2f/CombatSimulator.h"
 #include "w2f/V2Combat.h"
 #include "w2f/Json.h"
 #include "w2f/net/JsonWriter.h"
@@ -398,8 +397,8 @@ public:
     std::vector<Seat> seats_;
 
     std::unique_ptr<ICombatSimulator> MakeSimulator() const {
-        if (data_.v2 != nullptr) return std::make_unique<V2CombatSimulator>(*data_.v2);
-        return std::make_unique<CombatSimulator>(config_.combat, data_.traits, data_.items);
+        if (data_.v2 == nullptr) return nullptr;   // no fight data: every fight is a scoreless draw (MatchManager)
+        return std::make_unique<V2CombatSimulator>(*data_.v2);
     }
     int MotherNatureEvery() const { return data_.motherNature != nullptr ? config_.match.motherNatureEveryRounds : 0; }
 

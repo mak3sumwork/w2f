@@ -61,7 +61,7 @@ struct GameData {
     const EncounterDatabase* encounters = nullptr;   // optional (no PvE data: PvE rounds are rounds nobody fights)
     const MotherNatureDatabase* motherNature = nullptr;   // optional (no data: no gift rounds; every round has its shop)
     const TextTable* text = nullptr;             // optional display text; sent in the `catalog` message
-    const v2::Data* v2 = nullptr;                // set: fights run on the v2 engine (V2Combat.h); `champions` etc. come from BuildV2Catalog
+    const v2::Data* v2 = nullptr;                // the fights' data (V2Combat.h); `champions`, `traits`, `encounters` come from BuildV2Catalog. Null = no fights (draws)
     GameConfig config;
 };
 
