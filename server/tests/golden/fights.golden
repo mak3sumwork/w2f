@@ -1,13 +1,13 @@
 # name events end_tick winner(0 home,1 away,2 draw) checksum -- see TestGoldenFights in tests/tests.cpp; re-record with `make golden`
 fight-1 276 491 0 7b3ec9e2c742fc7d
-fight-2 408 406 1 be9318b762b058ba
+fight-2 398 408 1 20c96c764ef7896d
 fight-3 387 358 1 ac5b7fd2e463b5a4
-fight-4 1002 716 1 7a8d03a1f1cc1ca0
+fight-4 1105 760 1 ff83406ac2265b8e
 fight-5 879 512 0 0a06a45cd91910ee
-fight-6 1471 969 1 40c426ab53516dc1
+fight-6 1341 800 1 62b62ac609e45bad
 fight-7 902 491 1 12dfe70dbd5039c3
-fight-8 130 191 1 f85908a69980c2d0
+fight-8 146 197 1 8b33bc14c01b7fd3
 fight-9 334 374 0 7ead1676bfd0e0f5
-fight-10 240 167 0 a0059496470ea83d
-fight-11 376 215 0 507213934e37a372
-fight-12 837 633 1 0a81f06fd7ab52d8
+fight-10 226 167 0 1cacc908302c8aa1
+fight-11 372 218 0 98b6bc58d2a10a36
+fight-12 694 395 1 af052c1b0c52d2d4

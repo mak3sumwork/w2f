@@ -1012,10 +1012,10 @@ static void TestItemRemoverOverTheProtocol() {
     r.Say(a, R"({"action": "buy_unit", "shop_index": 0})");
     PlayerState* player = const_cast<MatchManager*>(r.server->match())->PlayersMutable().Get(0);   // admin access: items normally arrive as PvE drops
     CHECK(player->Roster().Count() == 1);
-    for (ItemId item : {7u, 4u, 50u, 50u}) CHECK(player->AddItemToBag(item));
+    for (ItemId item : {10u, 11u, 50u, 50u}) CHECK(player->AddItemToBag(item));
     const std::string unit = std::to_string(player->Roster().Units()[0].id);
-    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 7})");
-    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 4})");
+    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 10})");
+    r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 11})");
     r.net.sent.clear();
 
     r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 50, "id": 9})");
@@ -1028,7 +1028,7 @@ static void TestItemRemoverOverTheProtocol() {
         if (Str(v, "event") == "item_unequipped" && v.Find("item")->ToInt(item)) unequipped.push_back(item);
         if (Str(v, "event") == "consumable_used") used = v;
     }
-    CHECK((unequipped == std::vector<long long>{7, 4}));
+    CHECK((unequipped == std::vector<long long>{10, 11}));
     CHECK(Str(used, "event") == "consumable_used" && Num(used, "item") == 50 && used.Find("returned")->Items().size() == 2 && used.Find("unit")->Find("items")->Items().empty());
     const json::Value state = r.Last(a, "state");
     std::vector<long long> bag;
@@ -1037,7 +1037,7 @@ static void TestItemRemoverOverTheProtocol() {
         item.ToInt(id);
         bag.push_back(id);
     }
-    CHECK((bag == std::vector<long long>{50, 7, 4}));   // one remover used up, the other still there, the unit's items back in the bag
+    CHECK((bag == std::vector<long long>{50, 10, 11}));   // one remover used up, the other still there, the unit's items back in the bag
     // Nothing left to remove: refused, the remover stays.
     r.net.sent.clear();
     r.Say(a, R"({"action": "equip_item", "unit_id": )" + unit + R"(, "item_id": 50, "id": 10})");

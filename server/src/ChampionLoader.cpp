@@ -1092,7 +1092,9 @@ private:
         const Value* abilities = Take(o, "abilities");
         const Value* auras = Take(o, "auras");
         const Value* consumable = Take(o, "consumable");
+        const Value* mods = Take(o, "mods");
         if (!RejectUnknown(o)) return false;
+        if (mods && !ReadItemMods(*mods, path + ".mods", out.mods)) return false;
         int idValue = 0;
         if (!ReadInt(*id, path + ".id", 1, 2'000'000'000, idValue)) return false;
         out.id = static_cast<ItemId>(idValue);
@@ -1140,6 +1142,64 @@ private:
                 out.grantsTraits.push_back(std::move(trait));
             }
         }
+        return true;
+    }
+
+    // "mods": { "critImmune": true, "parryEvery": 4, "randomBonus": [ [ { "status": "AttackDamage", "value": 30 } ], ... ] }
+    bool ReadItemGrants(const Value& v, const std::string& path, std::vector<ItemGrant>& out) {
+        if (!v.IsArray() || v.Items().empty()) return Fail(path, v, "expected a non-empty array of { \"status\", \"value\" }");
+        for (std::size_t i = 0; i < v.Items().size(); ++i) {
+            const std::string p = path + "[" + std::to_string(i) + "]";
+            Obj g;
+            if (!Open(v.Items()[i], p, g)) return false;
+            const Value* status = nullptr;
+            const Value* value = nullptr;
+            if (!Require(g, "status", status) || !Require(g, "value", value) || !RejectUnknown(g)) return false;
+            ItemGrant grant;
+            if (!ReadEnum(*status, p + ".status", kStatusTypes, grant.status)) return false;
+            if (!ReadInt(*value, p + ".value", -10000, 10000, grant.value)) return false;
+            out.push_back(grant);
+        }
+        return true;
+    }
+
+    bool ReadItemMods(const Value& v, const std::string& path, ItemMods& out) {
+        Obj o;
+        if (!Open(v, path, o)) return false;
+        struct Flag { const char* key; bool* target; };
+        struct Number { const char* key; int* target; long long lo, hi; };
+        const Flag flags[] = {{"critImmune", &out.critImmune}, {"displaceImmune", &out.displaceImmune}};
+        const Number numbers[] = {
+            {"critArmorShred", &out.critArmorShred, 0, 1000},          {"displaceArmor", &out.displaceArmor, 0, 1000},
+            {"parryEvery", &out.parryEvery, 0, 100},                   {"markOnCritPercent", &out.markOnCritPercent, 0, 1000},
+            {"markSeconds", &out.markSeconds, 0, 60},                  {"abilityAmpPercent", &out.abilityAmpPercent, 0, 1000},
+            {"bonusMaxMana", &out.bonusMaxMana, 0, 1000},              {"sanctuarySeconds", &out.sanctuarySeconds, 0, 120},
+            {"sanctuaryReducePercent", &out.sanctuaryReducePercent, 0, 100}, {"sanctuaryHealPercent", &out.sanctuaryHealPercent, 0, 100},
+            {"guardedReducePercent", &out.guardedReducePercent, 0, 100}, {"lastStandHealPercent", &out.lastStandHealPercent, 0, 100},
+            {"lastStandAttackSpeed", &out.lastStandAttackSpeed, 0, 1000}, {"pulseSeconds", &out.pulseSeconds, 0, 60},
+            {"pulsePercent", &out.pulsePercent, 0, 100}};
+        const Value* flagValues[2] = {};
+        const Value* numberValues[15] = {};
+        for (std::size_t i = 0; i < 2; ++i) flagValues[i] = Take(o, flags[i].key);
+        for (std::size_t i = 0; i < 15; ++i) numberValues[i] = Take(o, numbers[i].key);
+        const Value* random = Take(o, "randomBonus");
+        if (!RejectUnknown(o)) return false;
+        for (std::size_t i = 0; i < 2; ++i) {
+            if (flagValues[i] && !ReadBool(*flagValues[i], path + "." + flags[i].key, *flags[i].target)) return false;
+        }
+        for (std::size_t i = 0; i < 15; ++i) {
+            if (numberValues[i] && !ReadInt(*numberValues[i], path + "." + numbers[i].key, numbers[i].lo, numbers[i].hi, *numbers[i].target)) return false;
+        }
+        if (random) {
+            if (!random->IsArray() || random->Items().empty()) return Fail(path + ".randomBonus", *random, "expected a non-empty array of grant lists");
+            for (std::size_t i = 0; i < random->Items().size(); ++i) {
+                out.randomBonus.emplace_back();
+                if (!ReadItemGrants(random->Items()[i], path + ".randomBonus[" + std::to_string(i) + "]", out.randomBonus.back())) return false;
+            }
+        }
+        if ((out.markOnCritPercent > 0) != (out.markSeconds > 0)) return Fail(path, v, "markOnCritPercent and markSeconds go together");
+        if ((out.pulseSeconds > 0) != (out.pulsePercent > 0)) return Fail(path, v, "pulseSeconds and pulsePercent go together");
+        if (out.sanctuarySeconds == 0 && (out.sanctuaryReducePercent > 0 || out.sanctuaryHealPercent > 0)) return Fail(path, v, "sanctuary values need sanctuarySeconds");
         return true;
     }
 

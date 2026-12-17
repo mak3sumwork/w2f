@@ -74,7 +74,7 @@
 
     // ---------------------------------------------------------------- CYLA (2-cost marksman)
     {
-      "id": 9003, "name": "Cyla", "cost": 2, "role": "Damage",
+      "id": 9003, "name": "Cyla", "cost": 3, "role": "Damage",
       "traits": ["Hexagon", "Gunslinger"],
       "stats": {
         "hp": [650, 1170, 2106], "armor": 25, "magicResist": 25, "attackDamage": [50, 75, 113],
@@ -164,7 +164,7 @@
     // ---------------------------------------------------------------- LUM (5-cost bruiser, "Guardian of Omnilium")
     // Role Tank (front row); range ASSUMED 1 (melee).
     {
-      "id": 9007, "name": "Lum", "cost": 5, "role": "Tank",
+      "id": 9007, "name": "Lum", "cost": 4, "role": "Tank",
       "traits": ["Protector", "Bruiser"],
       "stats": {
         "hp": [600, 1000, 2500], "armor": [45, 50, 100], "magicResist": [35, 40, 100], "attackDamage": [40, 60, 70],
@@ -204,7 +204,7 @@
 
     // ---------------------------------------------------------------- ASTRA (1-cost support) [Najmi]
     {
-      "id": 9008, "name": "Astra", "cost": 1, "role": "Damage",
+      "id": 9008, "name": "Mira", "cost": 1, "role": "Damage",
       "traits": ["Najmi", "Mystic"],
       "stats": {
         "hp": [500, 900, 1620], "armor": 20, "magicResist": 20, "attackDamage": 25, "abilityDamage": 20,
@@ -356,7 +356,7 @@
 
     // ---------------------------------------------------------------- PYRA (1-cost marksman) [Helios]
     {
-      "id": 9014, "name": "Pyra", "cost": 1, "role": "Damage",
+      "id": 9014, "name": "Syra", "cost": 1, "role": "Damage",
       "traits": ["Helios", "Marksman"],
       "stats": { "hp": [450, 810, 1458], "armor": 15, "magicResist": 15, "attackDamage": 40, "attackSpeed": 0.70, "range": 4, "maxMana": 60 },
       // A piercing arrow: the target and the unit standing 1 hex behind it.
@@ -371,7 +371,7 @@
 
     // ---------------------------------------------------------------- VEX (1-cost assassin) [Phaisa]
     {
-      "id": 9015, "name": "Vex", "cost": 1, "role": "Damage",
+      "id": 9015, "name": "Ravik", "cost": 3, "role": "Damage",
       "traits": ["Phaisa", "Assassin"],
       "stats": { "hp": [450, 810, 1458], "armor": 20, "magicResist": 20, "attackDamage": 45, "attackSpeed": 0.75, "range": 1, "maxMana": 40 },
       // Blinks next to the enemy with the least HP (landing on its far side, and fighting it from then on) and hits it.
@@ -386,7 +386,7 @@
 
     // ---------------------------------------------------------------- NULL (1-cost tank) [Phaisa]
     {
-      "id": 9016, "name": "Null", "cost": 1, "role": "Tank",
+      "id": 9016, "name": "Null", "cost": 2, "role": "Tank",
       "traits": ["Phaisa", "Bastion"],
       // Range 3 (the design doc says 1, but a pull needs a target that is not already adjacent: the designer chose 3).
       "stats": { "hp": [550, 990, 1782], "armor": 35, "magicResist": 35, "attackDamage": 30, "abilityDamage": 20, "attackSpeed": 0.55, "range": 3, "maxMana": 70 },
@@ -522,7 +522,7 @@
     // ================================================================ TIER 3
     // ---------------------------------------------------------------- NYX (3-cost bruiser) [Phaisa]
     {
-      "id": 9025, "name": "Nyx", "cost": 3, "role": "Tank",
+      "id": 9025, "name": "Nyx", "cost": 1, "role": "Tank",
       "traits": ["Phaisa", "Duelist"],
       "stats": { "hp": [650, 1170, 2106], "armor": 35, "magicResist": 35, "attackDamage": 60, "attackSpeed": 0.70, "range": 1, "maxMana": 60 },
       "ability": {
@@ -545,7 +545,7 @@
 
     // ---------------------------------------------------------------- LICH (3-cost mage) [Coregons]
     {
-      "id": 9027, "name": "Lich", "cost": 3, "role": "Damage",
+      "id": 9027, "name": "Lich", "cost": 4, "role": "Damage",
       "traits": ["Coregons", "Mystic"],
       "stats": { "hp": [600, 1080, 1944], "armor": 25, "magicResist": 25, "attackDamage": 30, "abilityDamage": 55, "attackSpeed": 0.65, "range": 3, "maxMana": 70 },
       // Drain: 250/375/600 magic damage over 2 s (a tick every 0.5 s, ASSUMED); each tick heals Lich for 100% of the damage it does.
@@ -642,7 +642,7 @@
 
     // ---------------------------------------------------------------- SUNNA (2-cost Helios support)
     {
-      "id": 9033, "name": "Sunna", "cost": 2, "role": "Damage",
+      "id": 9033, "name": "Sunna", "cost": 3, "role": "Damage",
       "traits": ["Helios", "Mystic"],
       "stats": { "hp": [550, 990, 1782], "armor": 25, "magicResist": 25, "attackDamage": 30, "abilityDamage": 30, "attackSpeed": 0.65, "range": 3, "maxMana": 70, "startMana": 20 },
       // Morning Light: the 2 lowest-HP allies are healed for 160/240/380 (+100% AP) and gain 25/35/60 Armor and Magic Resist for 4 s.
@@ -856,7 +856,7 @@
     },
 
     {
-      "id": 9048, "name": "Briar", "cost": 2, "role": "Tank",
+      "id": 9048, "name": "Gorse", "cost": 2, "role": "Tank",
       "traits": ["Nature", "Duelist"],
       "stats": { "hp": [650, 1170, 2106], "armor": 30, "magicResist": 30, "attackDamage": 55, "attackSpeed": 0.75, "range": 1, "maxMana": 60 },
       // Thornwhirl: a spin for 140/210/320 (+80% AD) physical damage to the adjacent enemies, who bleed for 90/135/200 over 3 s.
@@ -965,7 +965,7 @@
     },
 
     {
-      "id": 9041, "name": "Rift Herald", "cost": 4, "role": "Tank", "special": true,
+      "id": 9041, "name": "Vyolith", "cost": 4, "role": "Tank", "special": true,
       "traits": ["Phaisa", "Bruiser"],
       "stats": { "hp": [1800, 3240, 5832], "armor": 50, "magicResist": 50, "attackDamage": 90, "attackSpeed": 0.65, "range": 1 },
       // +15% max HP per player level.
@@ -1128,7 +1128,7 @@
 
     // ---------------------------------------------------------------- VECTOR (5-cost Hexagon gunslinger: the 5-cost physical carry)
     {
-      "id": 9059, "name": "Vector", "cost": 5, "role": "Damage",
+      "id": 9059, "name": "Vector", "cost": 4, "role": "Damage",
       "traits": ["Hexagon", "Gunslinger"],
       "stats": { "hp": [950, 1710, 3078], "armor": 45, "magicResist": 45, "attackDamage": 90, "attackSpeed": 0.85, "range": 4, "maxMana": 100, "startMana": 30,
                  "projectileSpeed": 20 },

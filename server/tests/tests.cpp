@@ -3490,7 +3490,7 @@ static void TestProductionDataMatchesDesignerSpec() {
             else ++perTier[c.cost];
         }
         CHECK(db->All().size() == 63 && summons == 4 && plants == 3 && specials == 2);
-        CHECK(perTier[1] == 11 && perTier[2] == 12 && perTier[3] == 11 && perTier[4] == 11 && perTier[5] == 9);
+        CHECK(perTier[1] == 10 && perTier[2] == 11 && perTier[3] == 12 && perTier[4] == 14 && perTier[5] == 7);   // Roster v2 costs (2026-12)
         CHECK(db->Find(9101) && db->Find(9101)->summon && db->Find(9102) && db->Find(9102)->summon && db->Find(9102)->stats.attackType == DamageType::Magic);
         const ChampionDefinition* queen = db->Find(9043);
         CHECK(queen && queen->special && queen->Price() == 7 && queen->teamSlots == 2 && !queen->IsPooled());
@@ -3543,7 +3543,7 @@ static void TestProductionDataMatchesDesignerSpec() {
     }
 
     const ChampionDefinition* cyla = db->Find(kChampionCyla);
-    CHECK(cyla && cyla->name == "Cyla" && cyla->cost == 2 && cyla->role == ChampionRole::Damage && cyla->stats.attackRange == 4);
+    CHECK(cyla && cyla->name == "Cyla" && cyla->cost == 3 && cyla->role == ChampionRole::Damage && cyla->stats.attackRange == 4);
     if (cyla) {   // September 2026: Fishbones (no mana; after 18/18/16 attacks each attack is 3 rockets at random enemies)
         CHECK((cyla->traits == std::vector<std::string>{"Hexagon", "Gunslinger"}));
         CHECK(!cyla->ability.HasAbility() && cyla->stats.maxMana == 0 && cyla->stats.attackSpeedMilli == 750 && cyla->triggers.size() == 2);
@@ -3586,7 +3586,7 @@ static void TestProductionDataMatchesDesignerSpec() {
     }
 
     const ChampionDefinition* lum = db->Find(kChampionLum);
-    CHECK(lum && lum->name == "Lum" && lum->cost == 5 && !trait(lum, "Omnilium") && trait(lum, "Protector"));
+    CHECK(lum && lum->name == "Lum" && lum->cost == 4 && !trait(lum, "Omnilium") && trait(lum, "Protector"));
     if (lum) {
         CHECK(lum->stats.maxHp == StarValue({{600, 1000, 2500}}) && lum->stats.armor == StarValue({{45, 50, 100}}));
         CHECK(lum->stats.magicResist == StarValue({{35, 40, 100}}) && lum->stats.attackDamage == StarValue({{40, 60, 70}}));
@@ -5652,7 +5652,7 @@ static void TestItemData() {
             else if (!item.grantsTraits.empty()) ++emblems;
             else ++legendaries;
         }
-        CHECK(prod->All().size() == 55 && components == 8 && seeds == 2 && legendaries == 28 && emblems == 16 && consumables == 1);   // ... + the Item Remover
+        CHECK(prod->All().size() == 63 && components == 8 && seeds == 2 && legendaries == 36 && emblems == 16 && consumables == 1);   // Items v2: the full 8x8 grid   // ... + the Item Remover
         // Every trait with a synergy has an emblem (Omnilium has none of its own; Hexa and Plant are tags).
         auto traits = sample::LoadProductionTraits();
         CHECK(traits != nullptr);
@@ -7535,7 +7535,7 @@ static void TestCombineBagItems() {
     // Refusals change nothing: not in the bag, no recipe, a finished item, a component with itself when only one copy, another player's bag.
     const std::uint64_t before = match->StateHash();
     CHECK(match->TryCombineItems(0, 3, 5) == ActionResult::InvalidItem);      // Bow is not in the bag
-    CHECK(match->TryCombineItems(0, 4, 6) == ActionResult::InvalidItem);      // Vest + Stick is no recipe
+    CHECK(match->TryCombineItems(0, 9, 24) == ActionResult::InvalidItem);     // a Seed + a finished item is no recipe (Items v2: every component pair is one)
     CHECK(match->TryCombineItems(0, 24, 3) == ActionResult::InvalidItem);     // a finished item never combines
     CHECK(match->TryCombineItems(0, 9, 9) == ActionResult::InvalidItem);      // one Seed only
     CHECK(match->TryCombineItems(1, 3, 3) == ActionResult::InvalidItem);      // player 1's bag is empty
@@ -7610,9 +7610,9 @@ static void TestItemRemover() {
         CHECK(match->TryBuyShopUnit(0, 0) == ActionResult::Ok && match->TryBuyShopUnit(0, 1) == ActionResult::Ok);
         const UnitId loaded = p->Roster().BenchAt(0)->id;
         const UnitId bare = p->Roster().BenchAt(1)->id;
-        for (ItemId item : {7u, 4u, 8u, 50u, 50u, 50u}) CHECK(p->AddItemToBag(item));   // a player can hold several removers
-        for (ItemId item : {7u, 4u, 8u}) CHECK(match->TryEquipItem(0, loaded, item) == ActionResult::Ok);
-        CHECK((p->Roster().Find(loaded)->items == std::array<ItemId, 3>{7, 4, 8}) && p->Roster().Find(loaded)->ItemCount() == kMaxItemsPerUnit);   // full
+        for (ItemId item : {10u, 11u, 12u, 50u, 50u, 50u}) CHECK(p->AddItemToBag(item));   // three finished items (Items v2: any two components would combine); a player can hold several removers
+        for (ItemId item : {10u, 11u, 12u}) CHECK(match->TryEquipItem(0, loaded, item) == ActionResult::Ok);
+        CHECK((p->Roster().Find(loaded)->items == std::array<ItemId, 3>{10, 11, 12}) && p->Roster().Find(loaded)->ItemCount() == kMaxItemsPerUnit);   // full
         CHECK((p->ItemBag() == std::vector<ItemId>{50, 50, 50}));
         const int totalBefore = CountAllItems(*match);
         const std::uint64_t hashBefore = match->StateHash();
@@ -7626,15 +7626,15 @@ static void TestItemRemover() {
         // The real thing, on a unit that already carries the maximum.
         CHECK(match->TryEquipItem(0, loaded, 50) == ActionResult::Ok);
         CHECK((p->Roster().Find(loaded)->items == std::array<ItemId, 3>{0, 0, 0}));
-        CHECK((p->ItemBag() == std::vector<ItemId>{50, 50, 7, 4, 8}));   // one remover used up, the rest waiting; the items back in slot order
+        CHECK((p->ItemBag() == std::vector<ItemId>{50, 50, 10, 11, 12}));   // one remover used up, the rest waiting; the items back in slot order
         CHECK(CountAllItems(*match) == totalBefore - 1);                 // the only item that left the game is the remover
         CHECK(events.equipped.size() == 3 && events.unequipped.size() == 3);   // (the three equips before; using the remover is not an "equip")
-        CHECK(events.unequipped[0].item == 7 && events.unequipped[1].item == 4 && events.unequipped[2].item == 8 && events.unequipped[2].unitItems[0] == 0);
+        CHECK(events.unequipped[0].item == 10 && events.unequipped[1].item == 11 && events.unequipped[2].item == 12 && events.unequipped[2].unitItems[0] == 0);
         CHECK(events.uses.size() == 1 && events.uses[0].player == 0 && events.uses[0].unit == loaded && events.uses[0].item == 50 &&
-              (events.uses[0].returned == std::vector<ItemId>{7, 4, 8}));
+              (events.uses[0].returned == std::vector<ItemId>{10, 11, 12}));
         // Now that the unit is bare, another remover is refused and kept; the items can go straight back on.
         CHECK(match->TryEquipItem(0, loaded, 50) == ActionResult::NoItemsToRemove && p->ItemBag().size() == 5);
-        CHECK(match->TryEquipItem(0, loaded, 7) == ActionResult::Ok);
+        CHECK(match->TryEquipItem(0, loaded, 10) == ActionResult::Ok);
 
         // Finished (combined) items come back as themselves, and a BENCH unit works like a fielded one.
         CHECK(p->AddItemToBag(3) && p->AddItemToBag(3));
@@ -8389,11 +8389,11 @@ static void TestItemCombinationOnUnits() {
         UnitRoster r2(0, items.get());
         const UnitId x = r2.Add(db->Find(102)).unit.id;
         r2.Add(db->Find(102));
-        for (ItemId item : {4u, 8u, 4u}) CHECK(r2.EquipItem(x, item) == ActionResult::Ok);   // Vest, Heart, Vest: no recipe among any of them
+        for (ItemId item : {10u, 11u, 12u}) CHECK(r2.EquipItem(x, item) == ActionResult::Ok);   // three finished items: nothing combines (Items v2: every component pair does)
         const UnitId y = r2.Units()[1].id;
-        CHECK(r2.EquipItem(y, 4) == ActionResult::Ok);
+        CHECK(r2.EquipItem(y, 13) == ActionResult::Ok);
         const auto merged2 = r2.Add(db->Find(102));
-        CHECK(merged2.merges.size() == 1 && (merged2.merges[0].overflowItems == std::vector<ItemId>{4}) && merged2.merges[0].combinations.empty());
+        CHECK(merged2.merges.size() == 1 && (merged2.merges[0].overflowItems == std::vector<ItemId>{13}) && merged2.merges[0].combinations.empty());
     }
 }
 
@@ -9873,8 +9873,8 @@ static void TestBotFieldsTheBestUnits() {
         star.Tick(*starMatch);
         CHECK(p->Roster().BoardCount() == 1);
     }
-    {   // It counts synergies: two Assassins (Vex 1-cost, Lunis 2-cost) beat two plain 2-cost units for the last places on the board;
-        // a bot that knows no trait data fields the plain ones.
+    {   // It counts synergies: Ravik (3-cost Assassin) always makes it; with trait data the second Assassin (Lunis, 2-cost) beats the
+        // plain 2-cost units for the last place, without it the lowest-id 2-cost does.
         for (int aware = 0; aware < 2; ++aware) {
             auto match = planning(2);
             PlayerState* me = match->PlayersMutable().Get(0);
@@ -9883,7 +9883,7 @@ static void TestBotFieldsTheBestUnits() {
             bot.Tick(*match);
             CHECK(me->Roster().BoardCount() == 2);
             if (aware) CHECK(onBoard(*me, ChampionId{9015}) && onBoard(*me, sample::kChampionLunis));
-            else CHECK(onBoard(*me, 202) && onBoard(*me, 203));
+            else CHECK(onBoard(*me, ChampionId{9015}) && onBoard(*me, 202));
         }
     }
 }
@@ -10021,7 +10021,7 @@ static void TestBotEquipsItems() {
         auto match = planning(true);
         PlayerState* me = match->PlayersMutable().Get(0);
         CHECK(me->AcquireUnit(baira) == ActionResult::Ok && me->AcquireUnit(alesk) == ActionResult::Ok);
-        CHECK(me->AddItemToBag(4) && me->AddItemToBag(8));   // armor + health: the tank's kind of items, but it is on the bench
+        CHECK(me->AddItemToBag(12) && me->AddItemToBag(15));   // Guardians Armor + Mother's Hands: the tank's kind of items, but it is on the bench
         AIBotController bot(0, 1);
         bot.Tick(*match);
         CHECK(me->Roster().BoardCount() == 1 && me->Roster().BenchCount() == 1);
@@ -10031,7 +10031,7 @@ static void TestBotEquipsItems() {
         auto match = planning(false);
         PlayerState* me = match->PlayersMutable().Get(0);
         CHECK(me->AcquireUnit(baira) == ActionResult::Ok);
-        for (ItemId item : {4u, 4u, 8u, 7u}) CHECK(me->AddItemToBag(item));   // no recipe joins any two of these
+        for (ItemId item : {12u, 15u, 16u, 25u}) CHECK(me->AddItemToBag(item));   // finished items: no recipe joins any two of these
         AIBotController bot(0, 1);
         bot.Tick(*match);
         CHECK(me->Roster().Units().size() == 1 && me->Roster().Units()[0].ItemCount() == kMaxItemsPerUnit && me->ItemBag().size() == 1);
@@ -11466,7 +11466,9 @@ static void TestProductionItemsAreTheWholeDesignDoc() {
         {2, 2, "Tear Of Mother"}, {2, 3, "Unalive Sword"}, {2, 4, "Fishtank"}, {2, 5, "Water Gun"}, {2, 6, "Divine Magic"}, {2, 8, "Blue Whale"}, {2, 7, "Fishscale"},
         {3, 3, "Soul's Sword"}, {3, 4, "Deadbeat"}, {3, 5, "Gunfire"}, {3, 6, "Electroblade"}, {3, 8, "HeartBroke"}, {3, 7, "Full Kit"},
         {5, 5, "Twin Snipers"}, {5, 6, "Phaisa's Magic"}, {5, 8, "Betrayed Heart"}, {5, 7, "Guardian Destroyer"},
-        {6, 6, "Magic Stick"}, {6, 8, "Omnilium's Book"}, {6, 7, "Resist Puncher"},
+        {6, 6, "Overcharger"}, {6, 8, "Omnilium's Book"}, {6, 7, "Resist Puncher"},
+        {4, 4, "Ironroot Plate"}, {4, 5, "Riposte Guard"}, {4, 6, "Sanctuary Stone"}, {4, 7, "Shatterguard"}, {4, 8, "Final Rampart"},
+        {7, 7, "Hunter's Grip"}, {7, 8, "Fickle Heart"}, {8, 8, "Pulsing Heart"},
         {9, 3, "Coregons Emblem"}, {9, 1, "Helios Emblem"}, {9, 2, "Najmi Emblem"}, {9, 4, "Selini Emblem"}, {9, 5, "Phaisa Emblem"}, {9, 6, "Hexagon Emblem"}, {9, 7, "Assassin Emblem"}, {9, 8, "Protector Emblem"},
         {9, 9, "Nature Emblem"},
         {51, 4, "Bastion Emblem"}, {51, 8, "Bruiser Emblem"}, {51, 6, "Sorcerer Emblem"}, {51, 5, "Marksman Emblem"}, {51, 2, "Mystic Emblem"}, {51, 3, "Duelist Emblem"},
@@ -11480,7 +11482,7 @@ static void TestProductionItemsAreTheWholeDesignDoc() {
         else std::printf("  recipe %u + %u should make %s\n", r.a, r.b, r.name);
     }
     CHECK(good == static_cast<int>(sizeof(recipes) / sizeof(recipes[0])));
-    CHECK(sizeof(recipes) / sizeof(recipes[0]) == 28 + 16);
+    CHECK(sizeof(recipes) / sizeof(recipes[0]) == 36 + 16);   // Items v2: all 36 component pairs
     // Numbers of the latest doc.
     CHECK(items->Find(13)->abilities[0].effects.size() == 1);   // Gylachster (permanent immunity: see the hook test)
     const auto* tick = std::get_if<DamageEffect>(&items->Find(30)->abilities[1].effects[0].payload);   // Twin Snipers' 3% a second
@@ -11581,14 +11583,14 @@ static void TestMotherNatureDataFile() {
     int legendaryWeight = 0, emblemWeight = 0;
     for (const GiftDefinition* g : find(late, GiftType::Item)) (g->itemClass == ItemClass::Emblem ? emblemWeight : legendaryWeight) += g->weight;
     CHECK(emblemWeight > 0 && emblemWeight < legendaryWeight);   // "low chance"
-    // The item classes resolve against the real items.json: 8 components, 28 legendaries, 8 emblems.
+    // The item classes resolve against the real items.json: 8 components, 36 legendaries, 16 emblems.
     GiftDefinition gift;
     gift.type = GiftType::Item;
     gift.itemClass = ItemClass::Component;
     CHECK((w2f::GiftItemChoices(gift, *items) == std::vector<ItemId>({1, 2, 3, 4, 5, 6, 7, 8})));   // never the Omnilium Seed (9)
     gift.itemClass = ItemClass::Legendary;
     const auto legendaries = w2f::GiftItemChoices(gift, *items);
-    CHECK(legendaries.size() == 28 && legendaries.front() == 10 && legendaries.back() == 37);
+    CHECK(legendaries.size() == 36 && legendaries.front() == 10 && legendaries.back() == 67);
     gift.itemClass = ItemClass::Emblem;
     CHECK((w2f::GiftItemChoices(gift, *items) == std::vector<ItemId>({40, 41, 42, 43, 44, 45, 46, 47, 48, 52, 53, 54, 55, 56, 57, 58})));
     gift.itemClass = ItemClass::Any;
@@ -11847,7 +11849,7 @@ static void TestMotherNatureEarlyEndAndDeterminism() {
         const auto a = trace(11), b = trace(11), c = trace(12);
         CHECK(!a.second.empty() && a == b && a.first != c.first);
     }
-    {   // Unit gifts are checked out of the pool one player at a time: with a pool of ONE copy per champion and only 5-cost gifts (8 champions),
+    {   // Unit gifts are checked out of the pool one player at a time: with a pool of ONE copy per champion and only 5-cost gifts (7 champions in Roster v2),
         // 8 players cannot all be offered a unit when they take 2 options each -- nobody is offered a copy that is not there, nothing crashes, and every copy is accounted for.
         auto m = MnMatch::Make(*prod, MnDb(MnJson(2, R"({"id": 1, "name": "U", "type": "Unit", "costs": [5]}, {"id": 2, "name": "G", "type": "Gold", "amount": 5})"), items.get()), items.get(), 3,
                                [](GameConfig& cfg) { cfg.match.playerCount = 8; cfg.pool.copiesPerTier = {{1, 1, 1, 1, 1}}; });
@@ -11855,7 +11857,7 @@ static void TestMotherNatureEarlyEndAndDeterminism() {
         if (!m) return;
         int unitOffers = 0;
         for (const auto& o : m->log.offered) for (const GiftOffer& g : o.offers) unitOffers += g.type == GiftType::Unit ? 1 : 0;
-        CHECK(unitOffers == 8 && m->log.offered.size() == 8);   // exactly the 8 copies that exist
+        CHECK(unitOffers == 7 && m->log.offered.size() == 8);   // exactly the 7 copies that exist
         CHECK(m->match->VerifyPoolIntegrity());
         for (int i = 0; i < 40 && m->match->Phase() == MatchPhase::MotherNature; ++i) m->match->Tick();
         CHECK(m->match->Phase() == MatchPhase::Planning && m->match->VerifyPoolIntegrity());
@@ -12238,11 +12240,11 @@ static void TestTraitV2PhaisaMutations() {
         CHECK(StatusOn(r, 1, StatusType::Omnivamp).empty() && StatusOn(r, 1, StatusType::BonusCritChance).empty());
         CHECK(StatusOn(r, 1, StatusType::AttackSpeed).size() == 1 && StatusOn(r, 1, StatusType::AttackSpeed)[0].amount == 8);
     }
-    {   // 4 Phaisa (Vex, Null, Xul, Kryx): two mutations -- Kryx (Siphon) and Xul (2-cost Sorcerer: Caustic Spores, +20% AP).
+    {   // 4 Phaisa (Ravik, Null, Xul, Kryx): two mutations -- the two strongest: Kryx (4-cost: Siphon) and Ravik (3-cost Assassin: Hyper-Adrenal).
         const FightResult r = fight({9015, 9016, 9021, 9029});
         CHECK(StatusOn(r, 4, StatusType::Omnivamp).size() == 1);
-        CHECK(StatusOn(r, 3, StatusType::AbilityPower).size() == 1 && StatusOn(r, 3, StatusType::AbilityPower)[0].amount == 20);
-        CHECK(StatusOn(r, 1, StatusType::BonusCritChance).empty() && StatusOn(r, 2, StatusType::BonusMaxHp).empty());
+        CHECK(StatusOn(r, 1, StatusType::BonusCritChance).size() == 1);
+        CHECK(StatusOn(r, 3, StatusType::AbilityPower).empty() && StatusOn(r, 2, StatusType::BonusMaxHp).empty());
     }
     {   // 9 natural Phaisa: the prismatic (9) needs an emblem (demo 1.1, FEEDBACK V1), so they stop at (6).
         const FightResult r = fight({9015, 9016, 9021, 9025, 9029, 9037, 9039, 9041, 9043});

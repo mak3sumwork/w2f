@@ -34,6 +34,41 @@ struct ItemStats {
 };
 
 // What a CONSUMABLE item does when it is "equipped" onto a unit. It never takes an item slot and it is used up.
+// One status bonus: "status" + "value" (a flat Bonus* status or a percent status, the same scale as in abilities).
+struct ItemGrant {
+    StatusType status = StatusType::Stun;
+    int value = 0;
+};
+
+// Item rules that are not stats, abilities or auras ("mods" in items.json). Every key is implemented once in the
+// combat engine and read from here: the engine never checks an item's id. Several items on one unit add up (flags: any).
+struct ItemMods {
+    bool critImmune = false;              // the holder can't be critically struck
+    int critArmorShred = 0;               // the holder's critical strikes remove this much Armor from the target (rest of the fight)
+    bool displaceImmune = false;          // enemy knock-ups / pulls / swaps / knock-backs / throws do nothing to the holder
+    int displaceArmor = 0;                // ... and each blocked one gives it this much Armor and Magic Resist (permanent)
+    int parryEvery = 0;                   // every Nth basic attack against the holder is parried and struck back (0 = off)
+    int markOnCritPercent = 0;            // the holder's crits mark the target: other allies deal this % more to it
+    int markSeconds = 0;
+    int abilityAmpPercent = 0;            // +% damage of the holder's abilities
+    int bonusMaxMana = 0;                 // + whole mana on the holder's bar (casters only)
+    int sanctuarySeconds = 0;             // the start hex + neighbours shelter allies for this long (0 = off)
+    int sanctuaryReducePercent = 0;       // ... they take this % less damage
+    int sanctuaryHealPercent = 0;         // ... and heal this % of their max Health every second
+    int guardedReducePercent = 0;         // -% damage taken while another ally lives
+    int lastStandHealPercent = 0;         // when the holder is the last one standing: heal % of max Health, once
+    int lastStandAttackSpeed = 0;         // ... and + this % attack speed for the rest of the fight
+    int pulseSeconds = 0;                 // every N s: heal % of max Health and deal it as magic damage to adjacent enemies
+    int pulsePercent = 0;
+    std::vector<std::vector<ItemGrant>> randomBonus;  // at fight start ONE of these sets is rolled and granted
+
+    bool IsEmpty() const {
+        return !critImmune && critArmorShred == 0 && !displaceImmune && parryEvery == 0 && markOnCritPercent == 0 &&
+               abilityAmpPercent == 0 && bonusMaxMana == 0 && sanctuarySeconds == 0 && guardedReducePercent == 0 &&
+               lastStandHealPercent == 0 && pulseSeconds == 0 && randomBonus.empty();
+    }
+};
+
 enum class ItemUse : std::uint8_t {
     None,            // an ordinary item
     RemoveAllItems,  // Item Remover: every item on the unit goes back to the owner's item bag
@@ -54,10 +89,11 @@ struct ItemDefinition {
     std::vector<AbilityDefinition> abilities;
     // Standing effects on the units around the holder ("enemies within 2 hexes: magic resist -30%").
     std::vector<AuraDefinition> auras;
+    ItemMods mods;
 
     bool IsCombined() const { return components[0] != 0 && components[1] != 0; }
     bool IsConsumable() const { return use != ItemUse::None; }
-    bool HasEffect() const { return !stats.IsEmpty() || !grantsTraits.empty() || !abilities.empty() || !auras.empty(); }
+    bool HasEffect() const { return !stats.IsEmpty() || !grantsTraits.empty() || !abilities.empty() || !auras.empty() || !mods.IsEmpty(); }
 };
 
 class ItemDatabase {
