@@ -1,3 +1,5 @@
+> **⚠️ OLD (tagged 2026-12-17).** Roblox was stopped (account banned over splash art). This file is kept for history only and is NOT the current plan. Start at `~/W2F/START_HERE.md`.
+
 # NEXT: Session 2 — Find and list every item bug
 
 Do only this session. Start from `main` (S1 is merged): `git switch -c s2-item-bug-list`. No code changes in this session.

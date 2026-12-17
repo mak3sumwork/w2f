@@ -1,3 +1,5 @@
+> **2026-12-17: read `~/W2F/START_HERE.md` first.** Roblox is stopped; NEXT.md / NEXTUP.md / ROADMAP.md are tagged OLD.
+
 # CLAUDE.md — W2F
 
 W2F = headless, deterministic, integer-only C++17 authoritative server for a TFT-style auto battler; Unreal Engine 5 is only a "dumb viewer".

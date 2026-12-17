@@ -1,3 +1,5 @@
+> **⚠️ OLD (tagged 2026-12-17).** Roblox was stopped (account banned over splash art). This file is kept for history only and is NOT the current plan. Start at `~/W2F/START_HERE.md`.
+
 # W2F Roadmap (decided 2026-12-12)
 
 The plan from DEMO 2.1 to the full rework: 8 phases, about 40 sessions.

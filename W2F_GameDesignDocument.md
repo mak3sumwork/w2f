@@ -1,3 +1,5 @@
+> **⚠️ PARTLY OLD (tagged 2026-12-17).** Roster, traits, items and gods in this file are the OLD design. The current design is `~/dev/w2f-roblox/docs/design/` (ROSTER_V2, ITEMS, WORK_MECHANICS). Start at `~/W2F/START_HERE.md`.
+
 # W2F: AUTO BATTLER DESIGN DOCUMENT
 
 ## 1. UNIVERSE & LORE
