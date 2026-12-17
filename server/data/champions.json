@@ -82,7 +82,7 @@
     // balance 1.7: hp x1.08, rockets x1.1
     // balance 1.7: ad x1.1
     {
-      "id": 9003, "name": "Cyla", "cost": 2, "role": "Damage",
+      "id": 9003, "name": "Cyla", "cost": 3, "role": "Damage",
       "traits": ["Hexagon", "Gunslinger"],
       "stats": {
         "hp": [632, 1137, 2047], "armor": 25, "magicResist": 25, "attackDamage": [55, 82, 124],
@@ -182,7 +182,7 @@
     // balance 1.7: hp x1.2 abil x1.3 ad x1.1
     // balance 1.7: hp x1.1 abil x1.2
     {
-      "id": 9007, "name": "Lum", "cost": 5, "role": "Tank",
+      "id": 9007, "name": "Lum", "cost": 4, "role": "Tank",
       "traits": ["Protector", "Bruiser"],
       "stats": {
         "hp": [694, 1159, 2900], "armor": [35, 39, 78], "magicResist": [28, 31, 78], "attackDamage": [51, 76, 88],
@@ -224,10 +224,10 @@
     // balance 1.7: hp x1.15
     // balance 1.7: tether attack speed 20/30/50 -> 30/40/60%
     {
-      "id": 9008, "name": "Astra", "cost": 1, "role": "Damage",
+      "id": 9008, "name": "Mira", "cost": 1, "role": "Damage",
       "traits": ["Najmi", "Mystic"],
       "stats": {
-        "hp": [560, 1008, 1814], "armor": 20, "magicResist": 20, "attackDamage": 30, "abilityDamage": 20,
+        "hp": [518, 931, 1679], "armor": 20, "magicResist": 20, "attackDamage": 25, "abilityDamage": 20,
         "attackSpeed": 0.65, "range": 3, "maxMana": 60
       },
       // Tethers to the ALLY THAT DEALT THE MOST DAMAGE in the last 5 s ("highest DPS") for 5 s: 30% of the damage that ally
@@ -384,7 +384,7 @@
     // ---------------------------------------------------------------- PYRA (1-cost marksman) [Helios]
     // balance 1.7: abil x1.15 ad x1.1
     {
-      "id": 9014, "name": "Pyra", "cost": 1, "role": "Damage",
+      "id": 9014, "name": "Syra", "cost": 1, "role": "Damage",
       "traits": ["Helios", "Marksman"],
       "stats": { "hp": [405, 730, 1310], "armor": 15, "magicResist": 15, "attackDamage": 44, "attackSpeed": 0.70, "range": 4, "maxMana": 60 },
       // A piercing arrow: the target and the unit standing 1 hex behind it.
@@ -399,7 +399,7 @@
 
     // ---------------------------------------------------------------- VEX (1-cost assassin) [Phaisa]
     {
-      "id": 9015, "name": "Vex", "cost": 1, "role": "Damage",
+      "id": 9015, "name": "Ravik", "cost": 3, "role": "Damage",
       "traits": ["Phaisa", "Assassin"],
       "stats": { "hp": [405, 730, 1310], "armor": 20, "magicResist": 20, "attackDamage": 45, "attackSpeed": 0.75, "range": 1, "maxMana": 40 },
       // Blinks next to the enemy with the least HP (landing on its far side, and fighting it from then on) and hits it.
@@ -415,15 +415,15 @@
     // ---------------------------------------------------------------- NULL (1-cost tank) [Phaisa]
     // balance 1.7: hp x1.12
     {
-      "id": 9016, "name": "Null", "cost": 1, "role": "Tank",
+      "id": 9016, "name": "Null", "cost": 2, "role": "Tank",
       "traits": ["Phaisa", "Bastion"],
       // Range 3 (the design doc says 1, but a pull needs a target that is not already adjacent: the designer chose 3).
-      "stats": { "hp": [460, 828, 1490], "armor": 28, "magicResist": 28, "attackDamage": 30, "abilityDamage": 20, "attackSpeed": 0.55, "range": 3, "maxMana": 70 },
+      "stats": { "hp": [414, 745, 1344], "armor": 28, "magicResist": 28, "attackDamage": 30, "abilityDamage": 20, "attackSpeed": 0.55, "range": 3, "maxMana": 70 },
       // Magic damage and a pull 1 hex toward Null.
       "ability": {
         "id": 23, "name": "Gravity Well", "trigger": "Mana", "castLockTicks": 15,
         "effects": [
-          { "type": "Damage", "target": "CurrentTarget", "damageType": "Magic", "amount": [120, 180, 280] },
+          { "type": "Damage", "target": "CurrentTarget", "damageType": "Magic", "amount": [80, 120, 200] },
           { "type": "Displace", "target": "CurrentTarget", "direction": "Toward", "hexes": 1 }
         ]
       }
@@ -517,9 +517,9 @@
       "ability": {
         "id": 29, "name": "Void Bolt", "trigger": "Mana", "castLockTicks": 15,
         "effects": [
-          { "type": "Damage", "target": "CurrentTarget", "damageType": "Magic", "amount": [215, 320, 500] },
+          { "type": "Damage", "target": "CurrentTarget", "damageType": "Magic", "amount": [193, 290, 450] },
           { "type": "Damage", "target": { "mode": "AreaAroundTarget", "radius": 1, "includeCenter": false, "count": 1 },
-            "damageType": "Magic", "amount": [215, 320, 500] }
+            "damageType": "Magic", "amount": [193, 290, 450] }
         ]
       }
     },
@@ -531,10 +531,10 @@
       "id": 9022, "name": "Grave", "cost": 2, "role": "Damage",
       "traits": ["Coregons", "Mystic"],
       "stats": { "hp": [495, 890, 1605], "armor": 25, "magicResist": 25, "attackDamage": 30, "abilityDamage": 30, "attackSpeed": 0.60, "range": 3, "maxMana": 80 },
-      // A Skeleton (champion 9101, a summon) with 520/860/1320 HP (demo 2.1: was 450/750/1150) and 45 AD (balance 1.7: was 300/500/800, 30 AD) on the nearest free hex.
+      // A Skeleton (champion 9101, a summon) with 450/750/1150 HP and 45 AD (balance 1.7: was 300/500/800, 30 AD) on the nearest free hex.
       "ability": {
         "id": 30, "name": "Raise Skeleton", "trigger": "Mana", "castLockTicks": 15,
-        "effects": [ { "type": "Summon", "target": "Self", "champion": 9101, "count": 1, "maxHp": [520, 860, 1320], "attackDamage": 45 } ]
+        "effects": [ { "type": "Summon", "target": "Self", "champion": 9101, "count": 1, "maxHp": [450, 750, 1150], "attackDamage": 45 } ]
       }
     },
 
@@ -571,7 +571,7 @@
     // balance 1.7: abil x1.2 hp x1.08
     // balance 1.7: hp x1.12 abil x1.2
     {
-      "id": 9025, "name": "Nyx", "cost": 3, "role": "Tank",
+      "id": 9025, "name": "Nyx", "cost": 1, "role": "Tank",
       "traits": ["Phaisa", "Duelist"],
       "stats": { "hp": [532, 955, 1718], "armor": 28, "magicResist": 28, "attackDamage": 60, "attackSpeed": 0.70, "range": 1, "maxMana": 60 },
       "ability": {
@@ -597,7 +597,7 @@
     // balance 1.7: abil x1.2 hp x1.08
     // balance 1.7: abil x1.2
     {
-      "id": 9027, "name": "Lich", "cost": 3, "role": "Damage",
+      "id": 9027, "name": "Lich", "cost": 4, "role": "Damage",
       "traits": ["Coregons", "Mystic"],
       "stats": { "hp": [583, 1048, 1890], "armor": 25, "magicResist": 25, "attackDamage": 30, "abilityDamage": 55, "attackSpeed": 0.65, "range": 3, "maxMana": 70 },
       // Drain: 250/375/600 magic damage over 2 s (a tick every 0.5 s, ASSUMED); each tick heals Lich for 100% of the damage it does.
@@ -711,7 +711,7 @@
     // balance 1.7: abil x0.8
     // balance 1.7: abil x0.9
     {
-      "id": 9033, "name": "Sunna", "cost": 2, "role": "Damage",
+      "id": 9033, "name": "Sunna", "cost": 3, "role": "Damage",
       "traits": ["Helios", "Mystic"],
       "stats": { "hp": [495, 891, 1604], "armor": 25, "magicResist": 25, "attackDamage": 30, "abilityDamage": 30, "attackSpeed": 0.65, "range": 3, "maxMana": 70, "startMana": 20 },
       // Morning Light: the 2 lowest-HP allies are healed for 160/240/380 (+100% AP) and gain 25/35/60 Armor and Magic Resist for 4 s.
@@ -885,7 +885,7 @@
     // The ally on the hex directly behind Hexa pilots it (see "pilot"); its attacks fire a barrage of 4 bullets (presentation: one hit of its AD).
     {
       "id": 9045, "name": "Hexa", "cost": 5, "role": "Tank",
-      "unlock": { "trait": "Hexagon", "starLevel": 6, "playerLevel": 7 },   // like TFT's T-Hex: not in your shop until your Hexagon units add up to 6 stars at level 7 (demo 2.1: was 7 at level 8; Hexa was seen in 19 of 1000 bot matches)
+      "unlock": { "trait": "Hexagon", "starLevel": 7, "playerLevel": 8 },   // like TFT's T-Hex: not in your shop until your Hexagon units add up to 7 stars at level 8
       "traits": ["Hexagon", "Hexa", "Gunslinger"],
       "stats": { "hp": [880, 1584, 2851], "armor": 62, "magicResist": 62, "attackDamage": [110, 165, 248], "attackSpeed": 0.90, "range": 2,
                  "maxMana": 140, "startMana": 60 },
@@ -951,7 +951,7 @@
     // ---------------------------------------------------------------- NATURE (2) BRIAR -- Nature / Duelist
     // balance 1.7: abil x1.2 hp x1.1
     {
-      "id": 9048, "name": "Briar", "cost": 2, "role": "Tank",
+      "id": 9048, "name": "Gorse", "cost": 2, "role": "Tank",
       "traits": ["Nature", "Duelist"],
       "stats": { "hp": [539, 970, 1747], "armor": 25, "magicResist": 25, "attackDamage": 55, "attackSpeed": 0.75, "range": 1, "maxMana": 60 },
       // Thornwhirl: a spin for 140/210/320 (+80% AD) physical damage to the adjacent enemies, who bleed for 90/135/200 over 3 s.
@@ -1143,7 +1143,7 @@
 
     // ---------------------------------------------------------------- VECTOR (5-cost Hexagon gunslinger: the 5-cost physical carry)
     {
-      "id": 9059, "name": "Vector", "cost": 5, "role": "Damage",
+      "id": 9059, "name": "Vector", "cost": 4, "role": "Damage",
       "traits": ["Hexagon", "Gunslinger"],
       "stats": { "hp": [855, 1539, 2770], "armor": 45, "magicResist": 45, "attackDamage": 90, "attackSpeed": 0.85, "range": 4, "maxMana": 100, "startMana": 30,
                  "projectileSpeed": 20 },
@@ -1167,7 +1167,7 @@
     // ================================================================ SPECIAL UNITS (owned, never in the pool: a trait gives or offers them)
     // ---------------------------------------------------------------- RIFT HERALD (Phaisa 6: given after 2 combats; a 4-cost Phaisa / Bruiser)
     {
-      "id": 9041, "name": "Rift Herald", "cost": 4, "role": "Tank", "special": true,
+      "id": 9041, "name": "Vyolith", "cost": 4, "role": "Tank", "special": true,
       "traits": ["Phaisa", "Bruiser"],
       "stats": { "hp": [1224, 2203, 3966], "armor": 39, "magicResist": 39, "attackDamage": 90, "attackSpeed": 0.65, "range": 1 },
       // +15% max HP per player level.

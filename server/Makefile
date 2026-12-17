@@ -128,3 +128,6 @@ demo: $(DEMO)
 
 clean:
 	rm -rf build
+
+build/next: tests/next.cpp $(ENGINE_OBJ) $(HDR)
+	$(CXX) $(CXXFLAGS) $(ENGINE_INC) $(TEST_INC) $(DEFINES) tests/next.cpp $(ENGINE_OBJ) -o $@

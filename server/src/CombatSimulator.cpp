@@ -111,6 +111,15 @@ struct FightUnit {
     const ChampionDefinition* champion = nullptr;
     int star = 1;
     HexCoord pos;
+    HexCoord startingHex{};
+    int parryCount = 0;
+    int markedBy = -1;
+    int markedUntil = 0;
+    bool lastStand = false;
+    bool HasItem(ItemId key) const {
+        for (auto* it : items) if (it && it->id == key) return true;
+        return false;
+    }
     int startRow = 0;  // arena row it spawned in (for "allies in the start line" targeting)
 
     int hp = 0;
@@ -233,7 +242,7 @@ public:
         u.team = team;
         u.champion = champion;
         u.star = static_cast<int>(si) + 1;
-        u.pos = position;
+        u.pos = u.startingHex = position;
         u.startRow = position.y;
         u.maxHp = u.hp = u.baseMaxHp = stats.maxHp[si];
         u.armor = stats.armor[si];
@@ -640,7 +649,7 @@ private:
 
         int raw = EffectiveAttackDamage(u);
         std::uint8_t flags = kFlagBasic;
-        if (raw > 0 && RollCrit(u)) {
+        if (raw > 0 && !victim.HasItem(63) && RollCrit(u)) {
             raw = CritRaw(raw, u, victim);
             flags |= kFlagCrit;
         }
@@ -785,7 +794,68 @@ private:
 
     // ---- 3. RESOLVE ------------------------------------------------------------------------
 
+    // Equipment state belongs to this fight, including the fixed sanctuary hex.
+    bool HasAlly(const FightUnit& u) const {
+        for (const auto& v : units_)
+            if (&u != &v && v.team == u.team && v.alive && v.hp > 0) return true;
+        return false;
+    }
+
+    int Sanctuary(const FightUnit& u, int tick) const {
+        if (tick >= 12 * kTicksPerSecond) return -1;
+        for (std::size_t i = 0; i < units_.size(); ++i) {
+            const auto& owner = units_[i];
+            if (owner.team == u.team && owner.HasItem(62) && hex::Distance(owner.startingHex, u.pos) <= 1)
+                return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    void GrantEquipmentStatus(int index, StatusType type, int amount, int tick) {
+        auto& u = units_[static_cast<std::size_t>(index)];
+        AddStatus(u, true, type, amount, std::numeric_limits<int>::max(), false, index);
+        CombatEvent e = MakeEvent(tick, CombatEventType::StatusApplied, u.id);
+        e.other = u.id;
+        e.subtype = static_cast<std::uint8_t>(type);
+        e.amount = amount;
+        e.hpAfter = u.hp;
+        log_.events.push_back(e);
+    }
+
+    bool Anchored(int index, int tick) {
+        if (!units_[static_cast<std::size_t>(index)].HasItem(60)) return false;
+        GrantEquipmentStatus(index, StatusType::BonusArmor, 15, tick);
+        GrantEquipmentStatus(index, StatusType::BonusMagicResist, 15, tick);
+        return true;
+    }
+
+    void TickEquipment(int tick) {
+        for (std::size_t i = 0; i < units_.size(); ++i) {
+            FightUnit& u = units_[i];
+            if (!u.alive || u.hp <= 0) continue;
+            const int index = static_cast<int>(i);
+            if (u.HasItem(64) && !u.lastStand && !HasAlly(u)) {
+                u.lastStand = true;
+                HealUnit(index, index, u.maxHp / 4, tick);
+                GrantEquipmentStatus(index, StatusType::AttackSpeed, 60, tick);
+            }
+            if (tick <= 0 || tick % kTicksPerSecond != 0) continue;
+            const int owner = Sanctuary(u, tick - 1);
+            if (owner >= 0) HealUnit(owner, index, std::max(1, u.maxHp / 100), tick);
+            if (u.HasItem(67) && tick % (4 * kTicksPerSecond) == 0) {
+                const int hp = u.maxHp * 3 / 100;
+                HealUnit(index, index, hp, tick);
+                for (std::size_t j = 0; j < units_.size(); ++j) {
+                    const auto& v = units_[j];
+                    if (v.team != u.team && v.alive && Distance(u,v) == 1)
+                        hits_.push_back(Hit{index, static_cast<int>(j), DamageType::Magic, hp, 0, nullptr, true});
+                }
+            }
+        }
+    }
+
     void Resolve(int tick) {
+        TickEquipment(tick);
         RegenerateMana(tick);
         FireIntervalHooks(tick);
         ExecuteScheduled(tick);
@@ -1310,7 +1380,7 @@ private:
                 if (scaled <= 0) continue;
                 int raw = Clamp32(scaled);
                 std::uint8_t flags = kFlagAbility;
-                if ((damage->canCrit || HasStatus(caster, StatusType::AbilityCrit)) && RollCrit(caster)) {
+                if ((damage->canCrit || HasStatus(caster, StatusType::AbilityCrit)) && !units_[static_cast<std::size_t>(t)].HasItem(63) && RollCrit(caster)) {
                     raw = CritRaw(raw, caster, units_[static_cast<std::size_t>(t)]);
                     flags |= kFlagCrit;
                 }
@@ -1344,7 +1414,7 @@ private:
                     int raw = static_cast<int>(static_cast<long long>(EffectiveAttackDamage(helper)) * pct / 100);
                     if (raw <= 0) continue;
                     std::uint8_t flags = kFlagAbility;
-                    if (strike->canCrit && RollCrit(helper)) {
+                    if (strike->canCrit && !victim.HasItem(63) && RollCrit(helper)) {
                         raw = CritRaw(raw, helper, victim);
                         flags |= kFlagCrit;
                     }
@@ -1394,6 +1464,7 @@ private:
                 const int percent = (flat || status->percentFromValue) ? Clamp32(Evaluate(status->value, cast, t, tick)) : durationOnly ? 0 : status->percent[si];
                 if (flat && percent == 0) continue;   // e.g. stealing from a target with nothing to steal
                 FightUnit& holder = units_[static_cast<std::size_t>(t)];
+                if (status->status == StatusType::Knockup && holder.team != caster.team && Anchored(t, tick)) continue;
                 if (!AddStatus(holder, t == cast.caster, status->status, percent,
                                status->permanent ? std::numeric_limits<int>::max() : tick + duration, status->refreshes, cast.caster)) {
                     continue;  // bounced off CC immunity: no status, no event
@@ -1545,8 +1616,24 @@ private:
             FightUnit& attacker = units_[static_cast<std::size_t>(h.source)];
             // A spell shield swallows the next enemy ABILITY hit whole (not damage over time), and is used up.
             if ((h.flags & kFlagAbility) != 0 && (h.flags & kFlagDot) == 0 && attacker.team != victim.team && ConsumeSpellShield(victim, tick)) continue;
+            if ((h.flags & kFlagBasic) && !(h.flags & kFlagDot) && victim.HasItem(61) && ++victim.parryCount % 4 == 0) {
+                const int counter = MitigatedDamage(EffectiveAttackDamage(victim), EffectiveArmor(attacker), config_.minDamage);
+                if (attacker.alive && attacker.hp > 0)
+                    DealResolved(h.source, h.target, counter, EffectiveAttackDamage(victim), DamageType::Physical, 0, tick, nullptr, true);
+                continue;
+            }
+            if (h.flags & kFlagCrit) {
+                if (attacker.HasItem(63)) GrantEquipmentStatus(h.target, StatusType::BonusArmor, -5, tick);
+                if (attacker.HasItem(65)) {
+                    victim.markedBy = h.source;
+                    victim.markedUntil = tick + 3 * kTicksPerSecond;
+                }
+            }
             // Damage amp multiplies what the attacker deals, before armor / resist.
             int raw = ApplyPercent(h.raw, StatusPercent(attacker, StatusType::DamageAmp));
+            if (victim.markedUntil > tick && victim.markedBy != h.source && victim.team != attacker.team)
+                raw = ApplyPercent(raw, 10);
+            if ((h.flags & kFlagAbility) && attacker.HasItem(34)) raw = ApplyPercent(raw, 40);
             if (const int ramp = SuddenDeathDamage(tick); ramp > 0) raw = ApplyPercent(raw, ramp);   // sudden death: hits grow every second of overtime
 
             int damage = raw;
@@ -1556,6 +1643,8 @@ private:
                 case DamageType::Magic: damage = MitigatedDamage(raw, EffectiveMagicResist(victim) * (100 - penetration) / 100, config_.minDamage); break;
                 case DamageType::True: break;
             }
+            if (victim.HasItem(64) && HasAlly(victim)) damage = ApplyPercent(damage, -20);
+            if (Sanctuary(victim, tick) >= 0) damage = ApplyPercent(damage, -15);
             const int takenPercent = StatusPercent(victim, StatusType::DamageTaken);   // "takes 10% more damage"
             if (takenPercent != 0 && damage > 0) damage = ApplyPercent(damage, takenPercent);
 
@@ -2025,6 +2114,21 @@ private:
                     e.hpAfter = u.hp;
                     log_.events.push_back(e);
                 };
+                if (item->id == 34 && u.maxMana > 0) {
+                    u.baseMaxMana += 20000;
+                    RecomputeMaxMana(u);
+                    grant(StatusType::BonusMaxMana, 20);
+                }
+                if (item->id == 66) {
+                    switch (rng_.NextBelow(6)) {
+                        case 0: grant(StatusType::AttackDamage, 30); break;
+                        case 1: grant(StatusType::BonusAbilityDamage, 30); break;
+                        case 2: grant(StatusType::AttackSpeed, 30); break;
+                        case 3: grant(StatusType::MaxHp, 25); break;
+                        case 4: grant(StatusType::Omnivamp, 20); break;
+                        default: grant(StatusType::BonusArmor, 40); grant(StatusType::BonusMagicResist, 40);
+                    }
+                }
                 grant(StatusType::BonusMaxHp, st.maxHp);
                 grant(StatusType::BonusArmor, st.armor);
                 grant(StatusType::BonusMagicResist, st.magicResist);
@@ -2128,6 +2232,7 @@ private:
         FightUnit& u = units_[static_cast<std::size_t>(targetIndex)];
         const FightUnit& caster = units_[static_cast<std::size_t>(casterIndex)];
         if (!u.alive || targetIndex == casterIndex) return;
+        if (u.team != caster.team && Anchored(targetIndex, tick)) return;
         if (effect.direction == DisplaceDirection::TowardAreaCenter && u.pos == areaCenter_) return;   // already at the centre
         const int direction = effect.direction == DisplaceDirection::TowardCaster       ? hex::DirectionToward(u.pos, caster.pos)
                               : effect.direction == DisplaceDirection::TowardAreaCenter ? hex::DirectionToward(u.pos, areaCenter_)

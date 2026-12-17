@@ -10,14 +10,23 @@
 {
   "version": 1,
   "items": [
+    {"id": 34, "name": "Overcharger", "components": [6, 6], "stats": {"abilityDamage": 24}},
+    {"id": 67, "name": "Pulsing Heart", "components": [8, 8], "stats": {"hp": 360}},
+    {"id": 66, "name": "Fickle Heart", "components": [7, 8], "stats": {"critChance": 15, "hp": 180}},
+    {"id": 65, "name": "Hunter's Grip", "components": [7, 7], "stats": {"critChance": 30}},
+    {"id": 64, "name": "Final Rampart", "components": [4, 8], "stats": {"armor": 20, "hp": 180}},
+    {"id": 63, "name": "Shatterguard", "components": [4, 7], "stats": {"armor": 20, "critChance": 15}},
+    {"id": 62, "name": "Sanctuary Stone", "components": [4, 6], "stats": {"armor": 20, "abilityDamage": 12}},
+    {"id": 61, "name": "Riposte Guard", "components": [4, 5], "stats": {"armor": 20, "attackSpeedPercent": 12}},
+    {"id": 60, "name": "Ironroot Plate", "components": [4, 4], "stats": {"armor": 40}},
     // ---- base components (1-8) and the Omnilium Seed (9, does nothing by itself) ----
-    { "id": 1, "name": "Omnilium's Helmet", "stats": { "armor": 8, "magicResist": 15 } },
-    { "id": 2, "name": "Selini's Water",    "stats": { "manaRegen": 1 } },
+    {"id": 1, "name": "Omnilium Helmet", "stats": {"magicResist": 20}},
+    {"id": 2, "name": "Selini's Water", "stats": {"manaRegen": 2}},
     { "id": 3, "name": "Coregons Sword",    "stats": { "attackDamage": 15 } },
-    { "id": 4, "name": "Omnilium Vest",     "stats": { "armor": 25 } },
+    {"id": 4, "name": "Omnilium Vest", "stats": {"armor": 20}},
     { "id": 5, "name": "Phaisa's Bow",      "stats": { "attackSpeedPercent": 12 } },
     { "id": 6, "name": "Phaisa Stick",      "stats": { "abilityDamage": 12 } },
-    { "id": 7, "name": "Selinis Gloves",    "stats": { "critChance": 15 } },
+    {"id": 7, "name": "Selini's Gloves", "stats": {"critChance": 15}},
     { "id": 8, "name": "Omnilium Heart",    "stats": { "hp": 180 } },
     { "id": 9, "name": "Omnilium Seed" },
     // The Omnilium Orb (September 2026): like the Seed it does nothing by itself; it turns a component into a CLASS emblem.
@@ -133,9 +142,6 @@
         { "type": "Status", "target": "CurrentTarget", "status": "Armor", "percent": -30, "durationSeconds": 4, "stacking": "refresh" } ] } ] },
 
     // ---- Phaisa Stick combinations ----
-    { "id": 34, "name": "Magic Stick", "components": [6, 6], "stats": { "abilityDamage": 50 },
-      "abilities": [ { "id": 3401, "name": "Bonus AP", "trigger": "StartOfCombat", "effects": [
-        { "type": "Status", "target": "Self", "status": "AbilityPower", "percent": 30, "permanent": true } ] } ] },
     { "id": 35, "name": "Omnilium's Book", "components": [6, 8], "stats": { "hp": 150, "abilityDamage": 25 },
       "abilities": [ { "id": 3501, "name": "Wounding spells", "trigger": "OnDealDamage", "damageFilter": "Ability", "effects": [
         { "type": "Status", "target": "TriggerVictim", "status": "Wound", "percent": 30, "durationSeconds": 3, "stacking": "refresh" } ] } ] },

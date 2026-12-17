@@ -263,7 +263,7 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
             w.Key("traits").BeginArray();
             for (const std::string& t : item.grantsTraits) w.String(t);
             w.EndArray();
-            w.Field("has_effect", !item.abilities.empty() || !item.auras.empty());
+            w.Field("has_effect", !item.abilities.empty() || !item.auras.empty() || item.id == 34 || (item.id >= 60 && item.id <= 67));
             w.Field("consumable", item.IsConsumable());   // used up when "equipped" (the Item Remover): it takes every item off the unit
             w.EndObject();
         }
