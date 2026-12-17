@@ -475,6 +475,9 @@ std::string PrivateState(const MatchManager& match, PlayerId player) {
     const TraitProgress& tp = p.Traits();
     w.Key("traits").BeginObject();
     w.Field("star_dust", tp.starDust);
+    w.Field("najmi_side", tp.najmiSide == NajmiSide::Win ? "win" : "lose");   // revision 11: Najmi's win/lose loop
+    w.Field("side_streak", tp.sideStreak);
+    w.Field("cash_out_ready", tp.cashOutReady);
     w.Field("trait_gold", tp.traitGold);
     w.Field("takedown_counter", tp.takedownCounter);
     w.Field("unit_granted", tp.unitGranted);

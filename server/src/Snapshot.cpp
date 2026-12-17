@@ -318,6 +318,9 @@ std::vector<std::uint8_t> MatchManager::Snapshot() const {
         for (std::uint32_t m : tp.modules) w.U32(m);
         w.U32(static_cast<std::uint32_t>(tp.unlocked.size()));   // format 7
         for (ChampionId c : tp.unlocked) w.U32(c);
+        w.U8(static_cast<std::uint32_t>(tp.najmiSide));   // format 8: Najmi's win/lose loop
+        w.I32(tp.sideStreak);
+        w.Bool(tp.cashOutReady);
         const TraitChoice& choice = choices_[static_cast<std::size_t>(i)];
         w.U8(static_cast<std::uint32_t>(choice.kind));
         w.U32(choice.trait);
@@ -502,6 +505,11 @@ std::unique_ptr<MatchManager> MatchManager::Restore(const std::vector<std::uint8
         for (std::size_t m = 0; m < moduleCount; ++m) data.traits.modules.push_back(r.U32());
         const std::size_t unlockCount = r.Count(3, 4);
         for (std::size_t m = 0; m < unlockCount; ++m) data.traits.unlocked.push_back(static_cast<ChampionId>(r.U32()));
+        const std::uint32_t side = r.U8();
+        if (side > 1) return fail("unknown Najmi side");
+        data.traits.najmiSide = static_cast<NajmiSide>(side);
+        data.traits.sideStreak = r.I32();
+        data.traits.cashOutReady = r.Bool();
         TraitChoice& choice = match->choices_[static_cast<std::size_t>(i)];
         const std::uint32_t kind = r.U8();
         choice.trait = r.U32();

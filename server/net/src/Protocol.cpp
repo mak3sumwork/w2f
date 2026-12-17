@@ -104,7 +104,8 @@ ParseResult ParseCommand(std::string_view text) {
                                    {"party_leave", CommandType::PartyLeave}, {"party_kick", CommandType::PartyKick}, {"party_promote", CommandType::PartyPromote},
                                    {"party_mode", CommandType::PartyMode}, {"chat", CommandType::Chat}, {"get_chat", CommandType::GetChat}, {"get_match", CommandType::GetMatch},
                                    {"get_ladder", CommandType::GetLadder}, {"get_store", CommandType::GetStore}, {"buy_item", CommandType::BuyItem},
-                                   {"equip_cosmetic", CommandType::EquipCosmetic}, {"get_missions", CommandType::GetMissions}, {"change_password", CommandType::ChangePassword}};
+                                   {"equip_cosmetic", CommandType::EquipCosmetic}, {"get_missions", CommandType::GetMissions}, {"change_password", CommandType::ChangePassword},
+                                   {"set_najmi_side", CommandType::SetNajmiSide}};
     bool found = false;
     for (const Known& k : kKnown) {
         if (name == k.name) { c.type = k.type; found = true; }
@@ -122,6 +123,7 @@ ParseResult ParseCommand(std::string_view text) {
         case CommandType::UnequipItem: allowed = {"id", "action", "unit_id", "slot"}; break;
         case CommandType::CombineItems: allowed = {"id", "action", "first", "second"}; break;
         case CommandType::SetShopLock: allowed = {"id", "action", "locked"}; break;
+        case CommandType::SetNajmiSide: allowed = {"id", "action", "side"}; break;
         case CommandType::GetFight: allowed = {"id", "action", "fight_index"}; break;
         case CommandType::PickTraitChoice: allowed = {"id", "action", "index"}; break;
         case CommandType::JoinQueue: allowed = {"id", "action", "mode", "ready_check"}; break;
@@ -224,6 +226,15 @@ ParseResult ParseCommand(std::string_view text) {
         case CommandType::SetShopLock:
             ok = in.Bool("locked", c.locked);
             break;
+        case CommandType::SetNajmiSide: {
+            const json::Value* side = in.Take("side");
+            if (side == nullptr) { ok = in.Fail("missing_field", "\"side\" is required"); break; }
+            if (!side->IsString()) { ok = in.Fail("wrong_type", "\"side\" must be \"win\" or \"lose\""); break; }
+            if (side->AsString() == "win") c.najmiWin = true;
+            else if (side->AsString() == "lose") c.najmiWin = false;
+            else ok = in.Fail("out_of_range", "\"side\" must be \"win\" or \"lose\"");
+            break;
+        }
         case CommandType::CombineItems:
             ok = in.Required("first", 1, 4294967295LL, v);
             c.item = static_cast<ItemId>(v);

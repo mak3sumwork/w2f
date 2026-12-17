@@ -12224,6 +12224,46 @@ static void TestTraitV2HeliosRally() {
     std::printf("  7 Helios vs 3 brutes: %d rallies, %d smites on the first brute\n", rallies, smites);
 }
 
+// Najmi's win/lose loop (2026-12): the side pays, 2 results in a row on the side open the cash-out, switching starts the count over.
+static void TestNajmiWinLoseLoop() {
+    auto traits = w2f::LoadTraitDatabaseFromJson(R"({"version": 1, "traits": [ {"id": 7, "name": "Najmi", "breakpoints": [
+        {"count": 1, "starDust": {"onLoss": 20, "perLossStreak": 5, "onWin": 30, "perWinStreak": 10, "bonusPercent": 50, "cashOutAfter": 2}} ]} ]})");
+    CHECK(traits != nullptr);
+    if (!traits) return;
+    const StarDustRule& rule = traits->All()[0].breakpoints[0].starDust;
+    CHECK(rule.onWin == 30 && rule.perWinStreak == 10 && rule.bonusPercent == 50 && rule.cashOutAfter == 2 && rule.Any());
+    // Loader errors name the field.
+    std::string err;
+    CHECK(!w2f::LoadTraitDatabaseFromJson(R"({"version": 1, "traits": [ {"id": 7, "name": "N", "breakpoints": [ {"count": 1, "starDust": {"cashOutAfter": 11}} ]} ]})", &err) &&
+          err.find("cashOutAfter") != std::string::npos);
+    CHECK(!w2f::LoadTraitDatabaseFromJson(R"({"version": 1, "traits": [ {"id": 7, "name": "N", "breakpoints": [ {"count": 1, "starDust": {"onWinn": 1}} ]} ]})", &err));
+
+    // The side: Planning only, switching resets the streak (not the dust), the same side again changes nothing.
+    auto db = sample::MakeCombatDatabase();
+    CHECK(db != nullptr);
+    if (!db) return;
+    auto match = PlanningMatch(*db, nullptr);
+    PlayerState* p = match->PlayersMutable().Get(0);
+    CHECK(p->Traits().najmiSide == NajmiSide::Lose);   // the default: the loop before 2026-12
+    p->TraitsMutable().sideStreak = 1;
+    p->TraitsMutable().starDust = 40;
+    const std::uint64_t h0 = match->StateHash();
+    CHECK(match->TrySetNajmiSide(0, NajmiSide::Lose) == ActionResult::Ok && match->StateHash() == h0);
+    CHECK(match->TrySetNajmiSide(0, NajmiSide::Win) == ActionResult::Ok);
+    CHECK(p->Traits().najmiSide == NajmiSide::Win && p->Traits().sideStreak == 0 && p->Traits().starDust == 40 && match->StateHash() != h0);
+    CHECK(match->TrySetNajmiSide(99, NajmiSide::Win) != ActionResult::Ok);
+    while (match->Phase() == MatchPhase::Planning) match->Tick();
+    const std::uint64_t h1 = match->StateHash();
+    CHECK(match->TrySetNajmiSide(0, NajmiSide::Lose) != ActionResult::Ok && match->StateHash() == h1 && p->Traits().najmiSide == NajmiSide::Win);
+    // TraitProgress equality (snapshot round trips compare with it) sees the new fields.
+    p->TraitsMutable().sideStreak = 3;
+    p->TraitsMutable().cashOutReady = true;
+    TraitProgress copy = p->Traits();
+    CHECK(copy == p->Traits());
+    copy.cashOutReady = false;
+    CHECK(!(copy == p->Traits()));
+}
+
 static void TestTraitV2PhaisaMutations() {
     V2 v;
     if (!v.ok) return;
@@ -12462,6 +12502,7 @@ static void TestTraitV2MatchLevel() {
     CHECK(m->TraitTier(0, *v.traits->FindById(7), &najmi) == 1 && najmi == 3);
     // Run rounds until the first combat is resolved. The bank starts at 95: the loss (+25) takes it past 100, the first cash-out.
     m->PlayersMutable().Get(0)->TraitsMutable().starDust = 95;
+    m->PlayersMutable().Get(0)->TraitsMutable().sideStreak = 1;   // (2026-12 loop) one loss in a row already: this loss opens the cash-out window
     const std::uint64_t stateBefore = m->StateHash();
     for (int i = 0; i < 200 && m->Round() == 1; ++i) m->Tick();
     CHECK(stateBefore != m->StateHash());
@@ -12491,6 +12532,7 @@ static void TestTraitV2MatchLevel() {
         const std::size_t bag = seat0.ItemBag().size();
         CHECK(m->TryPickTraitChoice(0, 1) == ActionResult::Ok);
         CHECK(seat0.Traits().starDust == 0 && seat0.Gold() == gold + 20 && seat0.ItemBag().size() == bag + 3 && !m->PendingTraitChoice(0).Pending());
+        CHECK(seat0.Traits().sideStreak == 0 && !seat0.Traits().cashOutReady);   // the loop starts again
     }
 
     // ---- Snapshot: the trait state survives a round trip.
@@ -12590,6 +12632,53 @@ static void TestDemo11Rules() {
         CHECK(p->HasUnlocked(9045) && !match->Players().Get(1)->HasUnlocked(9045));
         CHECK(rolls(150) > 0);   // (no pool-integrity check here: the Hexagon units above were conjured, not drawn from the pool)
     }
+}
+
+// Najmi's loop in a real match, Win side: only a won player combat pays (20 + 5 x the win streak, production data), the streak on the side
+// counts up on wins and drops to 0 on a loss, and 2 in a row open the cash-out window.
+static void TestNajmiWinSideInAMatch() {
+    V2 v;
+    if (!v.ok) return;
+    TestGameConfig cfg;
+    cfg.match.playerCount = 2;
+    cfg.match.planningTicks = 20;
+    cfg.match.combatTicks = 10;
+    cfg.match.resolutionTicks = 2;
+    cfg.player.startingGold = 50;
+    auto m = MatchManager::Create(cfg, *v.db, 5, std::make_unique<AwayWinsSimulator>(0), nullptr, v.items.get(), nullptr, nullptr, v.traits.get());
+    CHECK(m != nullptr);
+    if (!m) return;
+    m->Start();
+    for (PlayerId id : {PlayerId{0}, PlayerId{1}}) {
+        Field(*m, id, *v.db, {9008, 9024}, 1);   // Mira + Orion: Najmi (2)
+        CHECK(m->TrySetNajmiSide(id, NajmiSide::Win) == ActionResult::Ok);
+    }
+    int wins = 0, losses = 0;
+    bool opened = false;
+    for (int round = 0; round < 6 && !m->IsFinished(); ++round) {
+        int dust[2], side[2];
+        for (int i = 0; i < 2; ++i) {
+            dust[i] = m->Players().Get(static_cast<PlayerId>(i))->Traits().starDust;
+            side[i] = m->Players().Get(static_cast<PlayerId>(i))->Traits().sideStreak;
+        }
+        const int r0 = m->Round();
+        for (int i = 0; i < 400 && m->Round() == r0 && !m->IsFinished(); ++i) m->Tick();
+        for (int i = 0; i < 2; ++i) {
+            const PlayerState& p = *m->Players().Get(static_cast<PlayerId>(i));
+            if (!p.IsAlive()) continue;
+            if (p.Streak() > 0) {
+                ++wins;
+                CHECK(p.Traits().starDust == dust[i] + 20 + 5 * p.Streak());   // an offer waiting does not spend the bank
+                CHECK(p.Traits().sideStreak == side[i] + 1);
+            } else {
+                ++losses;
+                CHECK(p.Traits().starDust == dust[i] && p.Traits().sideStreak == 0);
+            }
+            if (p.Traits().sideStreak >= 2) CHECK(p.Traits().cashOutReady);
+            opened = opened || p.Traits().cashOutReady;
+        }
+    }
+    CHECK(wins > 0 && losses > 0 && opened);
 }
 
 static void TestTraitV2RiftHerald() {
@@ -12718,6 +12807,8 @@ int main(int argc, char** argv) {
         {"Trait v2: classes (Gunslinger, Duelist, Bastion) + Rivet + Fishbones", TestTraitV2Classes},
         {"Trait v2: Helios Rally", TestTraitV2HeliosRally},
         {"Trait v2: Phaisa mutations, supercharge, Baron, Queen", TestTraitV2PhaisaMutations},
+        {"Najmi: win/lose loop (side, streak, cash-out window)", TestNajmiWinLoseLoop},
+        {"Najmi: Win side in a match", TestNajmiWinSideInAMatch},
         {"Trait v2: Selini paths", TestTraitV2SeliniPaths},
         {"Trait v2: Hexagon Invention, modules, echo, clones", TestTraitV2HexagonInvention},
         {"Trait v2: Hexa pilot", TestTraitV2HexaPilot},

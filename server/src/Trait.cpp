@@ -82,7 +82,8 @@ std::unique_ptr<TraitDatabase> TraitDatabase::Create(std::vector<TraitDefinition
             if (bp.xpAfterCombat < 0 || bp.xpAfterCombat > 100 || bp.takedownsPerGold < 0 || bp.takedownsPerGold > 100) {
                 return fail("trait '" + trait.name + "': xpAfterCombat / takedownsPerGold out of range");
             }
-            if (bp.starDust.multiplier < 1 || bp.starDust.multiplier > 10 || bp.starDust.onLoss < 0 || bp.starDust.perLossStreak < 0 || bp.starDust.perTakedown < 0 || bp.starDust.perCombat < 0) {
+            if (bp.starDust.multiplier < 1 || bp.starDust.multiplier > 10 || bp.starDust.onLoss < 0 || bp.starDust.perLossStreak < 0 || bp.starDust.perTakedown < 0 || bp.starDust.perCombat < 0 ||
+                bp.starDust.onWin < 0 || bp.starDust.perWinStreak < 0 || bp.starDust.bonusPercent < 0 || bp.starDust.cashOutAfter < 0) {
                 return fail("trait '" + trait.name + "': invalid starDust");
             }
             if (bp.grantUnit.champion != 0 && (bp.grantUnit.afterCombats < 0 || bp.grantUnit.afterCombats > 50)) return fail("trait '" + trait.name + "': invalid grantUnit");

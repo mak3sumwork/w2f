@@ -1191,6 +1191,22 @@
        "type": "integer",
        "minimum": 0
       },
+      "najmi_side": {
+       "enum": [
+        "win",
+        "lose"
+       ],
+       "description": "(revision 11) Najmi's win/lose loop: the result that pays star dust (set_najmi_side)"
+      },
+      "side_streak": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "(revision 11) player combats in a row whose result matched the side"
+      },
+      "cash_out_ready": {
+       "type": "boolean",
+       "description": "(revision 11) the cash-out window is open (2 in a row on the side); a cash-out closes it"
+      },
       "trait_gold": {
        "type": "integer",
        "minimum": 0
@@ -1219,7 +1235,10 @@
       }
      },
      "required": [
+      "cash_out_ready",
       "modules",
+      "najmi_side",
+      "side_streak",
       "star_dust",
       "takedown_counter",
       "trait_gold",

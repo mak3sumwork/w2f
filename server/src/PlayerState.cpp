@@ -311,7 +311,7 @@ bool PlayerState::RestoreState(const PlayerRestoreData& data, std::string* error
     }
     const TraitProgress& tp = data.traits;
     if (tp.traitGold < 0 || tp.takedownCounter < 0 || tp.starDust < 0 || tp.grantCombats < 0 || tp.moduleTiersOffered < 0 || tp.moduleTiersOffered > 3 ||
-        tp.modules.size() > 3) {
+        tp.modules.size() > 3 || tp.sideStreak < 0 || tp.sideStreak > 1000 || static_cast<int>(tp.najmiSide) > 1) {
         return fail("trait progress out of range");
     }
     for (const UnitInstance& unit : data.units) {

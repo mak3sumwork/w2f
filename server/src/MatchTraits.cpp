@@ -215,7 +215,8 @@ void MatchManager::OfferModules(PlayerState& player) {
     }
 }
 
-// Najmi: a cash-out is offered each time the bank reaches another 100 star dust (100 .. 600). It stays on offer -- no pop-up, nothing to answer --
+// Najmi: a cash-out is offered each time the bank reaches another 100 star dust (100 .. 600), once the window is open (cashOutReady: the
+// breakpoint's cashOutAfter results in a row matched the player's side). It stays on offer -- no pop-up, nothing to answer --
 // until the player takes it (the bank is spent) or a bigger one replaces it.
 void MatchManager::OfferPrototype(PlayerState& player) {
     if (items_ == nullptr || traits_ == nullptr) return;
@@ -223,7 +224,7 @@ void MatchManager::OfferPrototype(PlayerState& player) {
     if (choice.Pending() && choice.kind != TraitChoiceKind::Prototype) return;   // a module decision first; the dust stays banked
     const int dust = player.Traits().starDust;
     const int tier = std::min(kCashOutTiers, dust / kStarDustPerTier);
-    if (tier < 1) return;                                                           // nothing below 100
+    if (tier < 1 || !player.Traits().cashOutReady) return;                          // nothing below 100, nothing before the window opens
     if (choice.kind == TraitChoiceKind::Prototype && choice.tier >= tier) return;   // this cash-out is already on offer
     const CashOut& rule = kCashOuts[tier - 1];
     std::vector<std::uint32_t> components;
@@ -267,6 +268,7 @@ void MatchManager::GrantTraitRewards(PlayerState& player, const CombatOutcome& o
     const std::vector<TraitCountUnit> units = BoardUnits(player);
     TraitProgress& progress = player.TraitsMutable();
     TraitRewards rewards;
+    bool cashOutOpened = false;
     for (const TraitDefinition& trait : traits_->All()) {
         const std::vector<TraitBreakpoint>& breakpoints = trait.Breakpoints(TraitPath(trait.id));
         const int tier = ActiveTier(breakpoints, CountTraitHolders(units, trait.name), CountEmblemHolders(units, trait.name));
@@ -296,12 +298,24 @@ void MatchManager::GrantTraitRewards(PlayerState& player, const CombatOutcome& o
             rewards.gold += gold;
         }
         if (bp.starDust.Any()) {
-            int dust = bp.starDust.perTakedown * takedowns;
-            if (lost) dust += bp.starDust.onLoss + bp.starDust.perLossStreak * std::max(0, -player.Streak());
-            if (!outcome.matchup.awayIsMonsters) dust += bp.starDust.perCombat;   // every player combat, won or lost
-            dust *= bp.starDust.multiplier;
+            const StarDustRule& rule = bp.starDust;
+            const bool pvp = !outcome.matchup.awayIsMonsters;
+            const bool won = pvp && outcome.winner == (home ? CombatWinner::Home : CombatWinner::Away);
+            const bool winSide = progress.najmiSide == NajmiSide::Win;
+            const bool matched = winSide ? won : lost;
+            int dust = rule.perTakedown * takedowns;
+            if (lost && !winSide) dust += rule.onLoss + rule.perLossStreak * std::max(0, -player.Streak());
+            if (won && winSide) dust += rule.onWin + rule.perWinStreak * std::max(0, player.Streak());
+            if (pvp) dust += rule.perCombat;   // every player combat, won or lost
+            dust *= rule.multiplier;
+            dust += dust * rule.bonusPercent / 100;
             progress.starDust += dust;
             rewards.starDust += dust;
+            if (pvp) progress.sideStreak = matched ? progress.sideStreak + 1 : 0;
+            if (rule.cashOutAfter == 0 || progress.sideStreak >= rule.cashOutAfter) {
+                cashOutOpened = cashOutOpened || !progress.cashOutReady;
+                progress.cashOutReady = true;
+            }
         }
         if (!trait.modules.empty()) {
             int unlocked = 0;
@@ -323,7 +337,7 @@ void MatchManager::GrantTraitRewards(PlayerState& player, const CombatOutcome& o
     }
     if (rewards.xp > 0) player.AddXp(rewards.xp);
     if (rewards.gold > 0) player.AddGold(rewards.gold);
-    if (rewards.starDust > 0) OfferPrototype(player);
+    if (rewards.starDust > 0 || cashOutOpened) OfferPrototype(player);
     if (rewards.Any()) {
         for (IMatchListener* listener : listeners_) listener->OnTraitRewards(player.Id(), rewards);
     }
@@ -348,7 +362,9 @@ ActionResult MatchManager::ResolveTraitChoice(PlayerId id, int index, bool autom
             p->AddItemToBag(picked);
             for (std::uint32_t bonus : choice.bonusItems) p->AddItemToBag(bonus);
             if (choice.bonusGold > 0) p->AddGold(choice.bonusGold);
-            p->TraitsMutable().starDust = 0;
+            p->TraitsMutable().starDust = 0;   // the loop starts again
+            p->TraitsMutable().sideStreak = 0;
+            p->TraitsMutable().cashOutReady = false;
         }
     }
     for (IMatchListener* listener : listeners_) listener->OnTraitChoiceResolved(id, choice, index, automatic);

@@ -27,6 +27,9 @@
 namespace w2f {
 
 // What the v2 traits remember about one player across rounds (see Trait.h). Everything here is part of the snapshot and the state hash.
+// Najmi's win/lose loop (2026-12): which result pays star dust. Lose is the default (the loop before 2026-12 paid only on losses).
+enum class NajmiSide : std::uint8_t { Lose = 0, Win = 1 };
+
 struct TraitProgress {
     int traitGold = 0;           // Selini (Prosperity): gold earned through the path so far (its bonus grows with it)
     int takedownCounter = 0;     // Selini (Prosperity): takedowns toward the next gold
@@ -36,9 +39,13 @@ struct TraitProgress {
     int moduleTiersOffered = 0;  // Hexagon: the highest module tier already offered
     std::vector<std::uint32_t> modules;   // Hexagon: chosen module ids, in the order they were chosen
     std::vector<ChampionId> unlocked;     // unlockable champions this player has unlocked (Hexa), in the order they were unlocked
+    NajmiSide najmiSide = NajmiSide::Lose;   // Najmi: the side picked in Planning (set_najmi_side); switching resets sideStreak
+    int sideStreak = 0;                      // Najmi: player combats in a row whose result matched the side
+    bool cashOutReady = false;               // Najmi: the cash-out window is open (sideStreak reached the breakpoint's cashOutAfter); closes on a cash-out
     bool operator==(const TraitProgress& o) const {
         return traitGold == o.traitGold && takedownCounter == o.takedownCounter && starDust == o.starDust && grantCombats == o.grantCombats &&
-               unitGranted == o.unitGranted && moduleTiersOffered == o.moduleTiersOffered && modules == o.modules && unlocked == o.unlocked;
+               unitGranted == o.unitGranted && moduleTiersOffered == o.moduleTiersOffered && modules == o.modules && unlocked == o.unlocked &&
+               najmiSide == o.najmiSide && sideStreak == o.sideStreak && cashOutReady == o.cashOutReady;
     }
 };
 

@@ -163,14 +163,17 @@
     // after a lost player combat the player gains 20 + 5 x the loss streak, and 2 per Najmi takedown; (4) also 4 after EVERY player combat; (6): all star
     // dust x2. CASH-OUTS: at every 100 star dust (100 .. 600) the Najmi offer loot that grows with the bank (MatchTraits.cpp kCashOuts): take it (the bank
     // is spent) or keep saving for a bigger one. The offer stays open until taken or replaced.
+    // 2026-12 WIN / LOSE LOOP (user): each Planning the player picks a side (set_najmi_side). Lose side pays as above; Win side pays 20 + 5 x the win
+    // streak after a won player combat (PLACEHOLDER: mirrors the lose side until the user sets the numbers). The cash-out opens only after 2 results
+    // in a row on the player's side (cashOutAfter); switching side starts that count over; a cash-out spends the bank and starts the loop again.
     {
       "id": 7, "name": "Najmi",
       "breakpoints": [
-        { "count": 2, "starDust": { "onLoss": 20, "perLossStreak": 5, "perTakedown": 2 }, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 241, "name": "The Cosmic Link", "trigger": "OnCast",
+        { "count": 2, "starDust": { "onLoss": 20, "perLossStreak": 5, "onWin": 20, "perWinStreak": 5, "perTakedown": 2, "cashOutAfter": 2 }, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 241, "name": "The Cosmic Link", "trigger": "OnCast",
             "effects": [ { "type": "Mana", "target": { "mode": "AreaAroundSelf", "radius": 1, "includeCenter": false, "side": "Allies" }, "amount": 15 } ] } } ] },
-        { "count": 4, "starDust": { "onLoss": 20, "perLossStreak": 5, "perTakedown": 2, "perCombat": 4 }, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 242, "name": "The Cosmic Link", "trigger": "OnCast",
+        { "count": 4, "starDust": { "onLoss": 20, "perLossStreak": 5, "onWin": 20, "perWinStreak": 5, "perTakedown": 2, "perCombat": 4, "cashOutAfter": 2 }, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 242, "name": "The Cosmic Link", "trigger": "OnCast",
             "effects": [ { "type": "Mana", "target": { "mode": "AreaAroundSelf", "radius": 1, "includeCenter": false, "side": "Allies" }, "amount": 25 } ] } } ] },
-        { "count": 6, "starDust": { "onLoss": 20, "perLossStreak": 5, "perTakedown": 2, "perCombat": 4, "multiplier": 2 }, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 243, "name": "The Cosmic Link", "trigger": "OnCast",
+        { "count": 6, "starDust": { "onLoss": 20, "perLossStreak": 5, "onWin": 20, "perWinStreak": 5, "perTakedown": 2, "perCombat": 4, "multiplier": 2, "cashOutAfter": 2 }, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 243, "name": "The Cosmic Link", "trigger": "OnCast",
             "effects": [ { "type": "Mana", "target": { "mode": "AreaAroundSelf", "radius": 1, "includeCenter": false, "side": "Allies" }, "amount": 25 } ] } } ] }
       ]
     },

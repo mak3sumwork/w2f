@@ -51,12 +51,16 @@ struct TraitTrigger {
 
 // Star dust (Najmi): gained after a LOST player combat (onLoss + perLossStreak x the loss streak) and per takedown by a holder; x multiplier.
 struct StarDustRule {
-    int onLoss = 0;
-    int perLossStreak = 0;
+    int onLoss = 0;         // Lose side (the player's Najmi side, TraitProgress::najmiSide): after a lost player combat ...
+    int perLossStreak = 0;  // ... + this x the loss streak
+    int onWin = 0;          // Win side (2026-12 win/lose loop): after a won player combat ...
+    int perWinStreak = 0;   // ... + this x the win streak
     int perTakedown = 0;
-    int perCombat = 0;    // after every player combat, won or lost
+    int perCombat = 0;      // after every player combat, won or lost
     int multiplier = 1;
-    bool Any() const { return onLoss != 0 || perLossStreak != 0 || perTakedown != 0 || perCombat != 0; }
+    int bonusPercent = 0;   // + this % of all the dust (after the multiplier)
+    int cashOutAfter = 0;   // the cash-out opens only after this many player combats IN A ROW whose result matches the side (0 = at any time)
+    bool Any() const { return onLoss != 0 || perLossStreak != 0 || onWin != 0 || perWinStreak != 0 || perTakedown != 0 || perCombat != 0; }
 };
 
 // A unit the trait gives the player (on the bench) after `afterCombats` player combats fought with this breakpoint (or a higher one) active.

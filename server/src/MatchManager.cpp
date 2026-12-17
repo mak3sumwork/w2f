@@ -645,6 +645,19 @@ ActionResult MatchManager::TrySetShopLock(PlayerId player, bool locked) {
     return ActionResult::Ok;
 }
 
+// Najmi's win/lose loop: pick the side in Planning. Switching starts the streak toward the cash-out window over (the dust is kept).
+ActionResult MatchManager::TrySetNajmiSide(PlayerId player, NajmiSide side) {
+    PlayerState* p = nullptr;
+    const ActionResult check = ResolveActor(player, p, ActorRule::PlanningOnly);
+    if (check != ActionResult::Ok) return check;
+    TraitProgress& tp = p->TraitsMutable();
+    if (tp.najmiSide != side) {
+        tp.najmiSide = side;
+        tp.sideStreak = 0;
+    }
+    return ActionResult::Ok;
+}
+
 ActionResult MatchManager::TryBuyXp(PlayerId player) {
     PlayerState* p = nullptr;
     const ActionResult check = ResolveActor(player, p, ActorRule::Shop);
@@ -823,7 +836,8 @@ std::uint64_t MatchManager::StateHash() const {
         const TraitChoice& choice = choices_[static_cast<std::size_t>(i)];
         if (!(tp == TraitProgress{}) || choice.Pending()) {
             h.Add(0x7EA17ull);
-            for (int v : {tp.traitGold, tp.takedownCounter, tp.starDust, tp.grantCombats, tp.unitGranted ? 1 : 0, tp.moduleTiersOffered}) h.AddInt(v);
+            for (int v : {tp.traitGold, tp.takedownCounter, tp.starDust, tp.grantCombats, tp.unitGranted ? 1 : 0, tp.moduleTiersOffered,
+                          static_cast<int>(tp.najmiSide), tp.sideStreak, tp.cashOutReady ? 1 : 0}) h.AddInt(v);
             for (std::uint32_t m : tp.modules) h.Add(m);
             for (ChampionId c : tp.unlocked) h.Add(0x0C0Cull ^ c);
             h.Add(static_cast<std::uint64_t>(choice.kind));

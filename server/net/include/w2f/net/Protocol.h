@@ -21,7 +21,7 @@
 namespace w2f::net {
 
 constexpr int kProtocolVersion = 1;    // the MAJOR version: frozen. Only a breaking change would make it 2.
-constexpr int kProtocolRevision = 10;   // counts the ADDITIVE changes within a major version (new fields / messages / appended enum values): see docs/UE5-Integration.md, section 13
+constexpr int kProtocolRevision = 11;   // (11: set_najmi_side + traits.najmi_side / side_streak / cash_out_ready) counts the ADDITIVE changes within a major version (new fields / messages / appended enum values): see docs/UE5-Integration.md, section 13
 constexpr std::size_t kMaxCommandBytes = 4096;   // a genuine command is under 200 bytes
 
 enum class CommandType : std::uint8_t {
@@ -76,6 +76,8 @@ enum class CommandType : std::uint8_t {
     EquipCosmetic,  // item: wear an owned store item (a kind's default takes the other off)
     GetMissions,    // the daily and weekly missions
     ChangePassword, // password, new_password
+    // Revision 11 (2026-12): Najmi's win/lose loop.
+    SetNajmiSide,   // side ("win" | "lose"), Planning only: which result pays star dust; switching starts the cash-out streak over
 };
 
 enum class QueueMode : std::uint8_t { Bots, Normal, Ranked };   // Ranked: revision 8
@@ -130,6 +132,7 @@ constexpr const char* ToString(CommandType t) {
         case CommandType::EquipCosmetic: return "equip_cosmetic";
         case CommandType::GetMissions: return "get_missions";
         case CommandType::ChangePassword: return "change_password";
+        case CommandType::SetNajmiSide: return "set_najmi_side";
     }
     return "?";
 }
@@ -157,6 +160,7 @@ struct Command {
     int slot = 0;
     int fightIndex = 0;
     bool locked = false;   // set_shop_lock
+    bool najmiWin = false; // set_najmi_side: true = "win"
     int choiceIndex = 0;   // pick_trait_choice: -1..7
     QueueMode queueMode = QueueMode::Bots;   // queue
     bool readyCheck = false;                 // queue (revision 9): ask for a ready check (match_found -> accept_match / decline_match) before the match starts

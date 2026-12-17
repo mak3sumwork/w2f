@@ -3728,6 +3728,20 @@ static void TestCombineItemsAndPublicBenchOverTheProtocol() {
     r.Say(a, R"({"action": "set_shop_lock", "locked": 1})");
     CHECK(Str(r.Last(a, "error"), "code") == "wrong_type");
 
+    // Najmi's win/lose loop (revision 11): set_najmi_side, echoed in `state.traits`.
+    r.Say(a, R"({"action": "set_najmi_side", "side": "win", "id": 11})");
+    CHECK(Str(r.Last(a, "result"), "result") == "Ok" && Num(r.Last(a, "result"), "id") == 11);
+    CHECK(Str(*r.Last(a, "state").Find("traits"), "najmi_side") == "win" && Num(*r.Last(a, "state").Find("traits"), "side_streak") == 0 &&
+          !r.Last(a, "state").Find("traits")->Find("cash_out_ready")->AsBool());
+    r.Say(a, R"({"action": "set_najmi_side", "side": "lose"})");
+    CHECK(Str(*r.Last(a, "state").Find("traits"), "najmi_side") == "lose");
+    r.Say(a, R"({"action": "set_najmi_side", "side": "draw"})");
+    CHECK(Str(r.Last(a, "error"), "code") == "out_of_range");
+    r.Say(a, R"({"action": "set_najmi_side", "side": true})");
+    CHECK(Str(r.Last(a, "error"), "code") == "wrong_type");
+    r.Say(a, R"({"action": "set_najmi_side"})");
+    CHECK(Str(r.Last(a, "error"), "code") == "missing_field");
+
     // Trait system v2 (revision 5): pick_trait_choice. Nothing is pending here, so the engine answers AlreadyPicked; the grammar is checked too.
     r.Say(a, R"({"action": "pick_trait_choice", "index": 0, "id": 9})");
     CHECK(Str(r.Last(a, "result"), "result") == "AlreadyPicked" && Num(r.Last(a, "result"), "id") == 9);

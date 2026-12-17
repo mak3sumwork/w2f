@@ -1422,7 +1422,15 @@ private:
                 const Value* perTakedown = Take(d, "perTakedown");
                 const Value* multiplier = Take(d, "multiplier");
                 const Value* perCombat = Take(d, "perCombat");
+                const Value* onWin = Take(d, "onWin");
+                const Value* perWinStreak = Take(d, "perWinStreak");
+                const Value* bonusPercent = Take(d, "bonusPercent");
+                const Value* cashOutAfter = Take(d, "cashOutAfter");
                 if (!RejectUnknown(d)) return false;
+                if (onWin && !ReadInt(*onWin, bpPath + ".starDust.onWin", 0, 1000, bp.starDust.onWin)) return false;
+                if (perWinStreak && !ReadInt(*perWinStreak, bpPath + ".starDust.perWinStreak", 0, 1000, bp.starDust.perWinStreak)) return false;
+                if (bonusPercent && !ReadInt(*bonusPercent, bpPath + ".starDust.bonusPercent", 0, 1000, bp.starDust.bonusPercent)) return false;
+                if (cashOutAfter && !ReadInt(*cashOutAfter, bpPath + ".starDust.cashOutAfter", 0, 10, bp.starDust.cashOutAfter)) return false;
                 if (perCombat && !ReadInt(*perCombat, bpPath + ".starDust.perCombat", 0, 1000, bp.starDust.perCombat)) return false;
                 if (onLoss && !ReadInt(*onLoss, bpPath + ".starDust.onLoss", 0, 1000, bp.starDust.onLoss)) return false;
                 if (perStreak && !ReadInt(*perStreak, bpPath + ".starDust.perLossStreak", 0, 1000, bp.starDust.perLossStreak)) return false;
