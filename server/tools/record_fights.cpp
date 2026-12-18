@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
 #include "w2f/Rng.h"
 #include "w2f/Text.h"
 #include "w2f/V2Combat.h"

@@ -88,7 +88,7 @@ int SynergyValue(const TraitDatabase* traits, const std::string& tag, int count)
     int reachedCount = 0;
     int reachedValue = 0;
     int tier = 0;
-    for (const TraitBreakpoint& bp : def->Breakpoints(0)) {   // (a trait with paths: every path has the same counts)
+    for (const TraitBreakpoint& bp : def->Breakpoints()) {   // (a trait with paths: every path has the same counts)
         ++tier;
         if (count >= bp.count) {
             reachedCount = bp.count;

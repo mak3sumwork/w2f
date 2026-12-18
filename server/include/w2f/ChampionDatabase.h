@@ -8,12 +8,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "w2f/Ability.h"
+#include "w2f/CombatTypes.h"
 #include "w2f/Types.h"
 
 namespace w2f {
@@ -61,19 +60,6 @@ struct CombatStats {
     }
 };
 
-// Hexa's cockpit: at the start of combat the ally standing on the hex directly BEHIND the unit (toward its own back row) climbs in. It leaves the
-// fight (untargetable, inactive: status Piloting) and the unit gains `hpPercent`% of the pilot's max HP plus the bonuses whose `traits` the pilot
-// carries (the first match only; effects run as the unit's own, at its star). When the unit dies the pilot ejects: it is back, on its hex, as it went in.
-struct PilotBonus {
-    std::vector<std::string> traits;
-    std::vector<AbilityEffect> effects;   // target Self
-};
-struct PilotDefinition {
-    bool enabled = false;
-    int hpPercent = 80;
-    std::vector<PilotBonus> bonuses;
-};
-
 struct ChampionDefinition {
     ChampionId id = kInvalidChampionId;
     std::string name;
@@ -82,11 +68,6 @@ struct ChampionDefinition {
     // Trait / origin tags (e.g. "Helios"). Data only for now: no trait logic exists yet.
     std::vector<std::string> traits;
     CombatStats stats;
-    AbilityDefinition ability;  // the active spell; default-constructed = none
-    AbilityDefinition passive;  // trigger StartOfCombat; default-constructed = none
-    AbilityDefinition onAttack; // trigger OnBasicAttack: a rider on every basic attack (e.g. Soul's shield refill); none by default
-    std::vector<AbilityDefinition> triggers;  // hooks (OnTakeAbilityDamage, OnAllyDealDamage, ...): silent, always-on reactions; see Ability.h
-    std::vector<AuraDefinition> auras;        // standing effects on the units around it
     // A summon is only ever created by a SummonEffect: it is never sold in the shop, is not in the champion pool, and lives only for the
     // fight. It must have no traits. (`cost` is ignored.)
     bool summon = false;
@@ -97,8 +78,7 @@ struct ChampionDefinition {
     bool special = false;
     int price = 0;              // special units: what it costs / sells for (0 = `cost`)
     int teamSlots = 1;          // board slots it takes (plants 0; the Queen 2)
-    bool stationary = false;    // never walks and never basic-attacks (it still casts) unless Awakened
-    PilotDefinition pilot;      // Hexa
+    bool pilot = false;         // Hexa: an ally climbs in as its pilot (the v2 engine runs it; shown by the client)
     // An UNLOCKABLE champion (like TFT's T-Hex): its copies sit in the pool but nothing hands them out -- no shop, drop or gift -- until a player
     // meets the rule; from then on it can appear in THAT player's shop. Rule: the star levels of the `trait` units on the board add up to
     // `starLevel` or more while the player is level `playerLevel` or higher (demo 1.1, FEEDBACK V1).
@@ -113,9 +93,6 @@ struct ChampionDefinition {
     bool IsPooled() const { return !summon && !plant && !special; }
     int Price() const { return price > 0 ? price : cost; }
 };
-
-// Calls `visit` with the champion id of every SummonEffect in any of the champion's abilities, passives, riders and triggers.
-void ForEachSummonReference(const ChampionDefinition& def, const std::function<void(ChampionId)>& visit);
 
 class ChampionDatabase {
 public:
@@ -135,9 +112,8 @@ public:
     std::size_t IndexOf(ChampionId id) const;  // kNotFound if unknown
     const std::vector<ChampionDefinition>& All() const { return definitions_; }
 
-    // Hash of what a saved match depends on: every champion's identity (id, name, cost, role, traits), its base stats and
-    // which abilities it has (id, trigger, shape). A snapshot records it so it is not restored against different data.
-    // It does not cover the numbers inside an ability's effects: retuning a spell keeps old snapshots restorable.
+    // Hash of what a saved match depends on: every champion's identity (id, name, cost, role, traits, kind) and its base stats.
+    // A snapshot records it so it is not restored against different data.
     std::uint64_t ContentHash() const;
 
 private:

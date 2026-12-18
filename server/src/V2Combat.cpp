@@ -5,7 +5,7 @@
 #include <set>
 #include <string>
 
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
 #include "w2f/PlayerManager.h"
 #include "w2f/Pve.h"
 
@@ -602,7 +602,6 @@ bool BuildV2Catalog(const v2::Data& data, V2Catalog& out, std::string* error) {
         TraitDefinition d;
         d.id = t.id;
         d.name = t.name;
-        d.v2 = true;
         for (int count : t.breakpoints) {
             TraitBreakpoint b;
             b.count = count;

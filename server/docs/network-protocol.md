@@ -13,7 +13,7 @@ the engine validates again by itself.
 w2f_server [--port 7777] [--bind 0.0.0.0] [--players 8] [--bots N] [--data DIR] [--seed N] [--autosave FILE] [--resume FILE] [--join-code CODE] [--fast]
 ```
 `--players 2..8` seats per match (default 8). `--bots 0..players-1` makes that many seats AI players (see "Bot seats"): `--bots 7` lets one person play a whole match alone. `--seed` fixes every match's seed (default: random per match). `--data` is the folder with
-`champions.json`, `traits.json`, `items.json`, `pve.json`. `--autosave FILE` writes the restart point (the engine's start-of-Planning snapshot plus the seats) there
+`v2/` (champions, traits, items, PvE), `mother_nature.json`, `progression.json`, `text_en.json`. `--autosave FILE` writes the restart point (the engine's start-of-Planning snapshot plus the seats) there
 (atomically; deleted when the match ends), `--resume FILE` restores a match from it after a crash, `--join-code CODE` makes the server private (`?code=CODE` on every connection; HTTP 403 otherwise). See `docs/deploy.md`. `--fast` shortens every phase for client development. Ctrl-C / SIGTERM stop it cleanly (clients get close code 1001).
 
 ## Architecture: the engine does not know the network exists
@@ -68,7 +68,7 @@ A message is at most 4096 bytes.
 | `equip_item` | `unit_id`, `item_id` | the item comes from the player's item bag. Planning; in Combat / Resolution onto bench units only. An **Item Remover** (consumable) takes all items off the unit instead (`NoItemsToRemove` if it has none) |
 | `unequip_item` | `unit_id`, `slot` 0..2 | back to the bag. Same phase rule as `equip_item` |
 | `set_shop_lock` | `locked` (true / false) | (revision 3) lock or unlock the shop: a locked shop keeps its offer through the next round's automatic refresh (buying and rerolling still work; it stays locked until you unlock). `state.shop_locked` says which |
-| `combine_items` | `first`, `second` (item ids) | (revision 2) combine two base components that are both **in the item bag** into the finished item (recipes in items.json, either order; the same id twice needs two copies). `InvalidItem` (nothing changes) if either is not in the bag or there is no recipe. Answered with `result`, a `bag_event` (`event` `combined`, `first`, `second`, `result`) and the new `state`. Same phase rules as `equip_item` |
+| `combine_items` | `first`, `second` (item ids) | (revision 2) combine two base components that are both **in the item bag** into the finished item (recipes in data/v2/items.json, either order; the same id twice needs two copies). `InvalidItem` (nothing changes) if either is not in the bag or there is no recipe. Answered with `result`, a `bag_event` (`event` `combined`, `first`, `second`, `result`) and the new `state`. Same phase rules as `equip_item` |
 | `pick_trait_choice` | `index` -1..7 | (revision 5) answer the pending trait choice in `state.trait_choice`: an option index; `-1` declines a **prototype** (Najmi: the star dust stays banked; a Hexagon **module** must be picked: `InvalidSlot`). `AlreadyPicked` when nothing is pending. Planning, Combat, Resolution; whatever is still open when the next Combat begins is settled for the player (a module: the first option). (revision 6) A Najmi cash-out is NOT settled: it stays open until picked or replaced by a bigger one |
 | `get_state` | | re-send `state` and `public_state` |
 | `get_fight` | `fight_index` 0..7 | this round's combat log of any fight (they are public) |

@@ -22,7 +22,7 @@
 #include <memory>
 #include <string>
 
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
 #include "w2f/V2Combat.h"
 #include "w2f/V2Data.h"
 #include "w2f/net/GameServer.h"

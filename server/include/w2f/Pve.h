@@ -1,7 +1,7 @@
 #pragma once
 
 // PvE rounds: every player fights the same preset board of monsters instead of another player. A win pays out one random
-// drop (gold, a champion from the shared pool, or an item). The data lives in pve.json (docs/champions-json.md).
+// drop (gold, a champion from the shared pool, or an item). The data lives in data/v2/pve.json (BuildV2Catalog).
 //
 // Monsters are ordinary ChampionDefinitions (same stats / abilities format) kept in their OWN database: they are never in
 // the shop pool, never owned by a player, and their ids must not collide with a real champion's.
@@ -37,7 +37,7 @@ struct PveDropEntry {
     int minGold = 0;                        // Gold: the amount is uniform in [minGold, maxGold]
     int maxGold = 0;
     std::vector<int> tiers;                 // Champion: cost tiers it may come from (drawn from the shared pool)
-    std::vector<ItemId> items;              // Item: which items (empty = any item in items.json)
+    std::vector<ItemId> items;              // Item: which items (empty = any item in the item data)
     int count = 1;                          // guaranteed drops only: how many times this line pays out
 };
 

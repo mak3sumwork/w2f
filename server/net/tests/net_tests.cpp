@@ -29,7 +29,7 @@
 #include <chrono>
 
 #include "SampleData.h"
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
 #include "w2f/Json.h"
 #include "w2f/Rng.h"
 #include <fstream>
@@ -531,13 +531,13 @@ struct Rig {
     ConnectionId nextConn = 0;
     std::uint64_t entropyCounter = 0;
 
-    // itemsPath empty = the production items (data/v2, from the catalog); else an old-format items file (the phase-10 fixtures).
-    explicit Rig(int seats, const std::function<void(GameData&, GameServerConfig&)>& tweak = {}, const std::string& itemsPath = {}) {
+    // legacyItems false = the production items (data/v2, from the catalog); true = the frozen pre-v2 item set (sample::LegacyItems).
+    explicit Rig(int seats, const std::function<void(GameData&, GameServerConfig&)>& tweak = {}, bool legacyItems = false) {
         std::string err;
         v2data = v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &err);
         V2Catalog catalog;
         if (v2data && BuildV2Catalog(*v2data, catalog, &err)) {
-            items = itemsPath.empty() ? std::move(catalog.items) : w2f::LoadItemDatabaseFromFile(itemsPath, &err);
+            items = legacyItems ? sample::LegacyItems() : std::move(catalog.items);
             champions = std::move(catalog.champions);
             traits = std::move(catalog.traits);
             encounters = std::move(catalog.encounters);
@@ -873,7 +873,7 @@ static void TestCommandRouting() {
 
 static void TestMotherNatureOverTheProtocol() {
     std::string err;
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
+    auto items = sample::LegacyItems();
     auto nature = w2f::LoadMotherNatureDatabaseFromFile(sample::ProductionMotherNaturePath(), items.get(), &err);
     CHECK(items != nullptr && nature != nullptr);
     if (!items || !nature) return;
@@ -980,7 +980,7 @@ static void TestNoMotherNatureData() {
 
 static void TestItemCombinationOverTheProtocol() {
     // equip_item is all a client needs: give a unit a component it can combine with and the server reports the combination.
-    Rig r(2, {}, sample::Phase10ItemsPath());
+    Rig r(2, {}, true);
     const ConnectionId a = r.Connect();
     const ConnectionId b = r.Connect();
     CHECK(r.RunUntil([&] { return IsPlanning(r); }, 200));

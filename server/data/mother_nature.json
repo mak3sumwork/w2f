@@ -1,13 +1,13 @@
 // W2F Mother Nature: the free gifts that replace the shop every 3rd round (rounds 3, 6, 9 ... -- MatchConfig::motherNatureEveryRounds).
 // Instead of a shop, each living player is shown `options` distinct gifts drawn from the tier in force this stage (weighted, no repeats)
-// and takes exactly one for free. Format: docs/champions-json.md, section "mother_nature.json".
+// and takes exactly one for free. Loaded by MotherNatureLoader.cpp.
 //
 // * "tiers": a tier is used from its "fromStage" until a tier with a larger fromStage takes over. The first must start at stage 1. The designer's
 //   phases: Tier 1 = early game (stages 1-2), Tier 2 = mid game (stages 3-4), Tier 3 = late game (stage 5 and later).
 // * gift "type": Gold / Xp / Heal (+"amount"), Item (+"itemClass" or an explicit "items" list), Unit (+"costs", or "costsByStage" for a
 //   cost that scales with the stage).
 //   itemClass: Component = a base item that is an ingredient of a recipe (not the Omnilium Seed), Legendary = a finished item that grants no
-//   trait, Emblem = a finished trait item, Any = every item in items.json.
+//   trait, Emblem = a finished trait item, Any = every item in data/v2/items.json.
 // * "weight": relative chance among the tier's gifts (all weights below are ASSUMED; the design doc gives only the reward kinds).
 // * A Unit gift is checked out of the shared champion pool while it is on offer (like a shop slot) and returns if it is not picked. If the
 //   player has no room for it, they are paid gold equal to its cost instead.

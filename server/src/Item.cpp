@@ -4,7 +4,6 @@
 #include <set>
 
 #include "w2f/Hash.h"
-#include "w2f/Hex.h"
 
 namespace w2f {
 
@@ -41,8 +40,8 @@ std::unique_ptr<ItemDatabase> ItemDatabase::Create(std::vector<ItemDefinition> d
             }
         }
         if ((item.components[0] == 0) != (item.components[1] == 0)) return fail("item '" + item.name + "' needs two components (or none)");
-        if (item.IsConsumable() && (item.IsCombined() || !item.stats.IsEmpty() || !item.grantsTraits.empty() || !item.abilities.empty() || !item.auras.empty())) {
-            return fail("item '" + item.name + "' is a consumable: it cannot be crafted and has no stats, traits, abilities or auras");
+        if (item.IsConsumable() && (item.IsCombined() || !item.stats.IsEmpty() || !item.grantsTraits.empty())) {
+            return fail("item '" + item.name + "' is a consumable: it cannot be crafted and has no stats or traits");
         }
         if (item.IsCombined()) {
             for (ItemId c : item.components) {
@@ -55,24 +54,11 @@ std::unique_ptr<ItemDatabase> ItemDatabase::Create(std::vector<ItemDefinition> d
             const auto key = std::minmax(item.components[0], item.components[1]);
             if (!recipes.insert({key.first, key.second}).second) return fail("item '" + item.name + "': another item is already made from the same two components");
         }
-        for (const AbilityDefinition& ability : item.abilities) {
-            if (!ability.HasAbility()) return fail("item '" + item.name + "' has an ability without an id");
-            std::string abilityError;
-            if (!ValidateAbility(ability, 0, &abilityError)) return fail("item '" + item.name + "': " + abilityError);
-        }
-        for (const AuraDefinition& aura : item.auras) {
-            if (aura.radius < 1 || aura.radius > kArenaColumns + kArenaRows) return fail("item '" + item.name + "': an aura radius must be 1..15 hexes");
-            if (aura.amount == 0) return fail("item '" + item.name + "': an aura with amount 0 does nothing");
-            if (aura.status == StatusType::Stun || aura.status == StatusType::Knockup || aura.status == StatusType::Burn || aura.status == StatusType::Tether) {
-                return fail("item '" + item.name + "': an aura cannot apply Stun, Knockup, Burn or Tether");
-            }
-            if (aura.includeSelf && aura.side != TargetSide::Allies) return fail("item '" + item.name + "': includeSelf only applies to an Allies aura");
-        }
     }
     for (const ItemDefinition& item : definitions) {
         // A plain component (an Omnilium Seed) may have no effect of its own -- but only if some recipe uses it.
         if (!item.HasEffect() && !item.IsCombined() && !item.IsConsumable() && ingredients.count(item.id) == 0) {
-            return fail("item '" + item.name + "' does nothing (no stats, traits, abilities or auras) and is not used in any recipe");
+            return fail("item '" + item.name + "' does nothing (no stats, traits or effects) and is not used in any recipe");
         }
     }
     return std::unique_ptr<ItemDatabase>(new ItemDatabase(std::move(definitions)));
@@ -110,16 +96,6 @@ std::uint64_t ItemDatabase::ContentHash() const {
         h.Add(d.components[0]);
         h.Add(d.components[1]);
         h.Add(static_cast<std::uint64_t>(d.use));
-        h.AddInt(static_cast<std::int64_t>(d.abilities.size()));
-        for (const AbilityDefinition& a : d.abilities) HashAbility(h, a);
-        h.AddInt(static_cast<std::int64_t>(d.auras.size()));
-        for (const AuraDefinition& a : d.auras) {
-            h.Add(static_cast<std::uint64_t>(a.side));
-            h.AddInt(a.radius);
-            h.Add(static_cast<std::uint64_t>(a.status));
-            h.AddInt(a.amount);
-            h.Add(a.includeSelf ? 1 : 0);
-        }
         h.AddInt(static_cast<std::int64_t>(d.grantsTraits.size()));
         for (const std::string& t : d.grantsTraits) h.AddString(t);
         h.Add((d.engineEffects ? 1u : 0u) | (d.emblem ? 2u : 0u) | (d.prototype ? 4u : 0u) | (d.classCountsTwice ? 8u : 0u));

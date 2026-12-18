@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "w2f/Ability.h"
+#include "w2f/CombatTypes.h"
 #include "w2f/Hex.h"
 #include "w2f/Types.h"
 #include "w2f/Unit.h"

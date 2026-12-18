@@ -195,8 +195,8 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
             w.Field("special", c.special);
             w.Field("price", c.Price());
             w.Field("team_slots", c.teamSlots);
-            w.Field("stationary", c.stationary);
-            w.Field("pilot", c.pilot.enabled);
+            w.Field("stationary", false);   // (old engine; kept for the schema)
+            w.Field("pilot", c.pilot);
             w.Key("traits").BeginArray();
             for (const std::string& t : c.traits) w.String(t);
             w.EndArray();
@@ -210,8 +210,8 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
             w.Field("attack_speed_milli", c.stats.attackSpeedMilli);
             w.Field("range", c.stats.attackRange);
             w.Field("max_mana", c.stats.maxMana);
-            w.Field("ability", c.ability.name);
-            w.Field("passive", c.passive.name);
+            w.Field("ability", "");   // (the old ability model's names; v2 texts come from the design docs. Kept for the schema)
+            w.Field("passive", "");
             // The presentation contract: EFFECTIVE timings (the champion's own numbers, else the CombatConfig defaults), in ticks. See docs/UE5-Integration.md.
             w.Key("presentation").BeginObject();
             const int speed = c.stats.projectileSpeedMilli >= 0 ? c.stats.projectileSpeedMilli : (c.stats.attackRange >= 2 ? combat.defaultRangedProjectileSpeedMilli : 0);
@@ -220,27 +220,7 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
             w.Field("windup_ticks", c.stats.attackWindupTicks >= 0 ? c.stats.attackWindupTicks : combat.defaultAttackWindupTicks);
             w.Field("projectile_speed_milli", speed);
             w.EndObject();
-            w.Key("ability");
-            if (c.ability.HasAbility()) {
-                const AreaDescription area = DescribeArea(c.ability);
-                w.BeginObject();
-                w.Field("id", c.ability.id);
-                w.Field("windup_ticks", c.ability.windupTicks >= 0 ? c.ability.windupTicks : combat.defaultCastWindupTicks);
-                w.Field("cast_lock_ticks", c.ability.castLockTicks);
-                w.Field("channel_ticks", c.ability.channelTicks);
-                w.Key("area").BeginObject();
-                w.Field("shape", kAreaNames[static_cast<std::size_t>(area.shape)]);
-                w.Field("size", area.size);
-                w.EndObject();
-                w.Key("dot_visuals").BeginArray();   // the typed damage-over-time this spell applies (none for most)
-                for (const AbilityEffect& effect : c.ability.effects) {
-                    if (const auto* dot = std::get_if<DotEffect>(&effect.payload)) w.String(kStatusNames[static_cast<std::size_t>(dot->visual)]);
-                }
-                w.EndArray();
-                w.EndObject();
-            } else {
-                w.Null();
-            }
+            w.Key("ability").Null();   // (the old engine's spell timings; the v2 log carries its own windups)
             w.EndObject();
             w.EndObject();
         }
@@ -261,7 +241,7 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
             w.Key("traits").BeginArray();
             for (const std::string& t : item.grantsTraits) w.String(t);
             w.EndArray();
-            w.Field("has_effect", !item.abilities.empty() || !item.auras.empty() || !item.mods.IsEmpty());
+            w.Field("has_effect", item.engineEffects);
             w.Field("consumable", item.IsConsumable());   // used up when "equipped" (the Item Remover): it takes every item off the unit
             w.EndObject();
         }
@@ -274,12 +254,10 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
             w.Field("id", t.id);
             w.Field("name", t.name);
             w.Key("breakpoints").BeginArray();
-            for (const TraitBreakpoint& b : t.Breakpoints(0)) w.Int(b.count);   // (a trait with paths: every path has the same counts)
+            for (const TraitBreakpoint& b : t.Breakpoints()) w.Int(b.count);   // (a trait with paths: every path has the same counts)
             w.EndArray();
             // (revision 5) the match picks one path per trait with paths (the `trait_paths` of match_started / public_state); modules; mutations.
-            w.Key("paths").BeginArray();
-            for (const TraitPath& path : t.paths) w.String(path.name);
-            w.EndArray();
+            w.Key("paths").BeginArray().EndArray();   // (old trait paths; kept for the schema)
             w.Key("modules").BeginArray();
             for (const TraitModule& m : t.modules) {
                 w.BeginObject();
@@ -289,16 +267,7 @@ std::string Catalog(const ChampionDatabase& champions, const ItemDatabase* items
                 w.EndObject();
             }
             w.EndArray();
-            w.Key("mutations").BeginArray();
-            for (const TraitMutation& m : t.mutations) {
-                w.BeginObject();
-                w.Field("name", m.name);
-                w.Key("classes").BeginArray();
-                for (const std::string& c : m.classes) w.String(c);
-                w.EndArray();
-                w.EndObject();
-            }
-            w.EndArray();
+            w.Key("mutations").BeginArray().EndArray();   // (old; kept for the schema)
             w.EndObject();
         }
     }

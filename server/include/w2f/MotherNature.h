@@ -4,10 +4,10 @@
 // default) the round opens with a MotherNature phase INSTEAD of a shop: every living player is offered a few random gifts (2 by default)
 // and may take exactly one, for free. The shop stays closed for the whole of that round.
 //
-// The gifts live in data/mother_nature.json (docs/champions-json.md): tiers by stage, and for each tier a weighted list of gift kinds.
+// The gifts live in data/mother_nature.json (format: its header): tiers by stage, and for each tier a weighted list of gift kinds.
 //   Gold    +N gold                      Xp      +N XP (may level the player up)
 //   Heal    +N player HP (never above the starting health)
-//   Item    one item: a random one of an explicit list, or of a class derived from items.json --
+//   Item    one item: a random one of an explicit list, or of a class derived from the item data (data/v2/items.json) --
 //           Component (a base item that is an ingredient; not the Seed), Legendary (a finished non-emblem item), Emblem, or Any
 //   Unit    one champion of one of the listed costs; the copy is checked out of the shared pool while it is on offer, exactly like a
 //           shop slot, and goes back if it is not the one picked

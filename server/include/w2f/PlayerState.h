@@ -157,12 +157,12 @@ public:
     // A CONSUMABLE (the Item Remover) does not go onto the unit: it takes every item off it (they land in the bag, in slot order) and is used up
     // (NoItemsToRemove, and nothing changes, if the unit carries none). Several can be held. Everything below applies to ordinary items.
     // Moves an item from the bag onto a unit (ItemsFull if it carries 3; InvalidItem if not in the bag / unknown). If the unit holds an
-    // item this one combines with (a recipe in items.json), both are consumed at once and the finished item takes their place --
+    // item this one combines with (a recipe in the item data), both are consumed at once and the finished item takes their place --
     // even on a unit that is already full.
     ActionResult TryEquipItem(UnitId unit, ItemId item);
     // Takes the item in `slot` off the unit and puts it back in the bag.
     ActionResult TryUnequipItem(UnitId unit, int slot);
-    // Combines two components that are both IN THE BAG (a recipe in items.json, either order; the same component twice needs two copies) into the finished item, which lands
+    // Combines two components that are both IN THE BAG (a recipe in the item data, either order; the same component twice needs two copies) into the finished item, which lands
     // in the bag. InvalidItem, and nothing changes, if either is not in the bag, they are not both base components, or no recipe exists.
     ActionResult TryCombineBagItems(ItemId first, ItemId second);
 

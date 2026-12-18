@@ -316,7 +316,7 @@
     "second"
    ],
    "additionalProperties": false,
-   "description": "combine two components of the bag into the finished item (recipes in items.json); answered with `result`, then a `bag_event` and the new `state`"
+   "description": "combine two components of the bag into the finished item (recipes in data/v2/items.json); answered with `result`, then a `bag_event` and the new `state`"
   },
   {
    "type": "object",

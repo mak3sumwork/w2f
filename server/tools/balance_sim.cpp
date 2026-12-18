@@ -25,7 +25,7 @@
 #include <vector>
 
 #include "w2f/AIBotController.h"
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
 #include "w2f/V2Combat.h"
 #include "w2f/V2Data.h"
 #include "w2f/MatchManager.h"
@@ -336,9 +336,9 @@ int main(int argc, char** argv) {
     std::printf("  %-14s %-10s %9s %8s\n", "synergy", "tier (n)", "teams", "won %");
     for (const auto& [key, t] : collector.traitTiers) {
         const TraitDefinition* trait = traits->FindById(key.first);
-        if (trait == nullptr || key.second < 1 || static_cast<std::size_t>(key.second) > trait->Breakpoints(0).size()) continue;
+        if (trait == nullptr || key.second < 1 || static_cast<std::size_t>(key.second) > trait->Breakpoints().size()) continue;
         const bool outlier = t.appearances >= minFights && (t.Rate() > 58.0 || t.Rate() < 42.0);
-        std::printf("  %-14s %d (%d)%*s %9ld %7.1f%% %s\n", trait->name.c_str(), key.second, trait->Breakpoints(0)[static_cast<std::size_t>(key.second - 1)].count, 5, "", t.appearances, t.Rate(),
+        std::printf("  %-14s %d (%d)%*s %9ld %7.1f%% %s\n", trait->name.c_str(), key.second, trait->Breakpoints()[static_cast<std::size_t>(key.second - 1)].count, 5, "", t.appearances, t.Rate(),
                     outlier ? (t.Rate() > 50 ? " <- strong outlier" : " <- weak outlier") : "");
     }
     // ---- demo 1.7: placements (TFT's yardstick: 4.5 is average, lower is better) ----
@@ -360,8 +360,8 @@ int main(int argc, char** argv) {
     std::printf("\n-- traits on final boards: the player's highest active tier, average placement --\n");
     for (const auto& [key, p] : collector.placeTrait) {
         const TraitDefinition* trait = traits->FindById(key.first);
-        if (trait == nullptr || key.second < 1 || static_cast<std::size_t>(key.second) > trait->Breakpoints(0).size()) continue;
-        std::printf("  %-14s %d (%d)   %7ld boards   avg %.2f   top4 %5.1f%%%s\n", trait->name.c_str(), key.second, trait->Breakpoints(0)[static_cast<std::size_t>(key.second - 1)].count,
+        if (trait == nullptr || key.second < 1 || static_cast<std::size_t>(key.second) > trait->Breakpoints().size()) continue;
+        std::printf("  %-14s %d (%d)   %7ld boards   avg %.2f   top4 %5.1f%%%s\n", trait->name.c_str(), key.second, trait->Breakpoints()[static_cast<std::size_t>(key.second - 1)].count,
                     p.boards, p.Avg(), p.Top4(), placeFlag(p));
     }
     std::printf("\n-- items: final-board average placement and fight win rate (every copy carried into a decided fight) --\n");

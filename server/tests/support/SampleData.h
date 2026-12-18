@@ -1,9 +1,8 @@
 #pragma once
 
-// Test / demo fixtures. NOT part of the server library. Real champion data lives in JSON
-// (data/champions.json, loaded through ChampionLoader); this file only
-//   * locates the JSON files,
-//   * adds 25 generic ability-less filler champions so the shop has something to sell at every cost, and
+// Test / demo fixtures. NOT part of the server library. Real data lives in data/v2 (V2Data.h, BuildV2Catalog); this file only
+//   * locates the data files and builds the production catalog once,
+//   * adds 25 generic filler champions so the shop has something to sell at every cost, and
 //   * gives tests stable handles (ids) for the roster champions.
 
 #include <cstdio>
@@ -12,8 +11,11 @@
 #include <vector>
 
 #include "w2f/ChampionDatabase.h"
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
+#include "LegacyItems.h"
 #include "w2f/Trait.h"
+#include "w2f/V2Combat.h"
+#include "w2f/V2Data.h"
 
 #ifndef W2F_DATA_DIR
 #define W2F_DATA_DIR "data"
@@ -27,38 +29,13 @@ namespace sample {
 using w2f::ChampionDefinition;
 using w2f::ChampionRole;
 
-// Ids of the roster champions (same in both JSON files) and of their abilities.
+// Ids of roster champions (data/v2/ids.json).
 constexpr w2f::ChampionId kChampionAlesk = 9001;
-constexpr w2f::ChampionId kChampionBaira = 9002;
-constexpr w2f::ChampionId kChampionCyla = 9003;
-constexpr w2f::ChampionId kChampionDyno = 9004;
-constexpr w2f::ChampionId kChampionFaire = 9005;
-constexpr w2f::ChampionId kChampionLes = 9006;
-constexpr w2f::ChampionId kChampionLum = 9007;
-constexpr w2f::ChampionId kChampionAstra = 9008;
 constexpr w2f::ChampionId kChampionLunis = 9009;
-constexpr w2f::ChampionId kChampionSoul = 9010;
-constexpr w2f::ChampionId kChampionMyna = 9011;
-constexpr w2f::ChampionId kChampionVega = 9012;
-constexpr w2f::AbilityId kAbilityAesa = 1;
-constexpr w2f::AbilityId kAbilityArdeatsDestiny = 2;
-constexpr w2f::AbilityId kAbilityRocketStrike = 3;
-constexpr w2f::AbilityId kAbilityDynoShield = 4;
-constexpr w2f::AbilityId kAbilityExploit = 5;
+constexpr w2f::ChampionId kChampionCyla = 9003;
 
-// The pre-v2 roster / traits / creep rounds, frozen when the old engine was deleted (2026-12-18): the old match-origin rules are tested on them until A2.
-inline std::string ProductionDataPath() { return std::string(W2F_TEST_DATA_DIR) + "/prev2_champions.json"; }
-// The item tests used to run on a separate expressiveness-proof file; the real data/items.json now carries every item of the design doc.
-inline std::string Phase10ItemsPath() { return std::string(W2F_DATA_DIR) + "/items.json"; }
-inline std::string ProductionPvePath() { return std::string(W2F_TEST_DATA_DIR) + "/prev2_pve.json"; }
-inline std::string ProductionItemsPath() { return std::string(W2F_DATA_DIR) + "/items.json"; }
 inline std::string ProductionMotherNaturePath() { return std::string(W2F_DATA_DIR) + "/mother_nature.json"; }
 inline std::string ProductionTextPath() { return std::string(W2F_DATA_DIR) + "/text_en.json"; }
-inline std::string ProductionTraitsPath() { return std::string(W2F_TEST_DATA_DIR) + "/prev2_traits.json"; }
-// The designer's numbers, frozen before the balance pass (see the header of tests/data/designer_spec_champions.json): what the mechanics tests use.
-inline std::string SpecChampionsPath() { return std::string(W2F_TEST_DATA_DIR) + "/designer_spec_champions.json"; }
-inline std::string SpecTraitsPath() { return std::string(W2F_TEST_DATA_DIR) + "/designer_spec_traits.json"; }
-inline std::string LegacyRosterPath() { return std::string(W2F_TEST_DATA_DIR) + "/phase4_roster.json"; }
 
 inline ChampionDefinition Def(w2f::ChampionId id, const char* name, int cost) {
     ChampionDefinition d;
@@ -73,45 +50,33 @@ inline std::array<int, w2f::kMaxStarLevel> ByStar(int base) {
     return {{base, base * 180 / 100, base * 324 / 100}};
 }
 
-// Loads a JSON roster file into definitions; prints the loader's error and returns {} on failure.
-inline std::vector<ChampionDefinition> LoadRosterFile(const std::string& path) {
-    std::string error;
-    auto db = w2f::LoadChampionDatabaseFromFile(path, &error);
-    if (!db) {
-        std::printf("LoadRosterFile failed: %s\n", error.c_str());
-        return {};
-    }
-    return db->All();
+// The production catalog (data/v2), built once.
+inline const w2f::V2Catalog& V2() {
+    static const w2f::V2Catalog catalog = [] {
+        w2f::V2Catalog c;
+        std::string error;
+        static std::unique_ptr<w2f::v2::Data> data = w2f::v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &error);
+        if (!data || !w2f::BuildV2Catalog(*data, c, &error)) std::printf("sample::V2 failed: %s\n", error.c_str());
+        return c;
+    }();
+    return catalog;
 }
 
-// The pre-v2 trait / synergy data (tests/data/prev2_traits.json). Prints the loader's error and returns nullptr on failure.
+// The production champions (data/v2), as a database the caller owns.
+inline std::unique_ptr<w2f::ChampionDatabase> ProductionChampions() {
+    if (!V2().champions) return nullptr;
+    return w2f::ChampionDatabase::Create(V2().champions->All());
+}
+
+// The production traits (data/v2), as a database the caller owns.
 inline std::unique_ptr<w2f::TraitDatabase> LoadProductionTraits() {
-    std::string error;
-    auto traits = w2f::LoadTraitDatabaseFromFile(ProductionTraitsPath(), &error);
-    if (!traits) std::printf("LoadProductionTraits failed: %s\n", error.c_str());
-    return traits;
+    if (!V2().traits) return nullptr;
+    return w2f::TraitDatabase::Create(V2().traits->All());
 }
 
-inline std::unique_ptr<w2f::TraitDatabase> LoadSpecTraits() {
-    std::string error;
-    auto traits = w2f::LoadTraitDatabaseFromFile(SpecTraitsPath(), &error);
-    if (!traits) std::printf("LoadSpecTraits failed: %s\n", error.c_str());
-    return traits;
-}
-
-// The frozen Phase 4 champions (tests/data/phase4_roster.json): what the mechanics tests are written against.
-inline ChampionDefinition Legacy(w2f::ChampionId id) {
-    static const std::vector<ChampionDefinition> roster = LoadRosterFile(LegacyRosterPath());
-    for (const ChampionDefinition& d : roster) {
-        if (d.id == id) return d;
-    }
-    std::printf("Legacy(): no champion %u in %s\n", id, LegacyRosterPath().c_str());
-    return ChampionDefinition{};
-}
-
-// 25 generic ability-less champions (5 per cost tier, ids cost*100+n) + the CURRENT production roster from
-// data/champions.json. Per generic tier: two tanks, two melee damage dealers, one ranged.
-inline std::unique_ptr<w2f::ChampionDatabase> MakeCombatDatabase(const std::string& rosterPath = SpecChampionsPath()) {
+// 25 generic champions (5 per cost tier, ids cost*100+n) + the production roster (data/v2).
+// Per generic tier: two tanks, two melee damage dealers, one ranged.
+inline std::unique_ptr<w2f::ChampionDatabase> MakeCombatDatabase() {
     std::vector<ChampionDefinition> defs;
     for (int cost = 1; cost <= w2f::kMaxCostTier; ++cost) {
         for (int n = 0; n < 5; ++n) {
@@ -134,9 +99,8 @@ inline std::unique_ptr<w2f::ChampionDatabase> MakeCombatDatabase(const std::stri
             defs.push_back(d);
         }
     }
-    std::vector<ChampionDefinition> roster = LoadRosterFile(rosterPath);
-    if (roster.empty()) return nullptr;   // the loader already printed why
-    for (ChampionDefinition& d : roster) defs.push_back(std::move(d));
+    if (!V2().champions) return nullptr;
+    for (const ChampionDefinition& d : V2().champions->All()) defs.push_back(d);
     std::string error;
     auto db = w2f::ChampionDatabase::Create(std::move(defs), &error);
     if (!db) std::printf("MakeCombatDatabase failed: %s\n", error.c_str());

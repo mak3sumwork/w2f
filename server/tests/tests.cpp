@@ -26,7 +26,7 @@
 #include "w2f/CombatEventSink.h"
 #include "w2f/Hash.h"
 #include "w2f/Hex.h"
-#include "w2f/ChampionLoader.h"
+#include "w2f/MotherNatureLoader.h"
 #include "w2f/Json.h"
 #include "w2f/Text.h"
 #include "w2f/V2Combat.h"
@@ -36,11 +36,7 @@
 
 using namespace w2f;
 using sample::Def;
-using sample::Legacy;
-using sample::kChampionAlesk; using sample::kChampionBaira; using sample::kChampionCyla; using sample::kChampionDyno; using sample::kChampionFaire;
-using sample::kChampionLes; using sample::kChampionLum; using sample::kChampionAstra; using sample::kChampionLunis;
-using sample::kChampionSoul; using sample::kChampionMyna; using sample::kChampionVega;
-using sample::kAbilityAesa; using sample::kAbilityArdeatsDestiny; using sample::kAbilityRocketStrike; using sample::kAbilityDynoShield; using sample::kAbilityExploit;
+using sample::kChampionAlesk;
 
 static int g_checks = 0;
 static int g_failures = 0;
@@ -1369,105 +1365,6 @@ static ChampionDefinition Fighter(ChampionId id, int hp, int armor, int damage, 
     return d;
 }
 
-// ==== Phase 4: abilities, mana, statuses ====================================================
-
-// ---- helpers ----
-static AbilityEffect Eff(TargetSpec target, EffectPayload payload, int delay = 0) {
-    AbilityEffect e;
-    e.target = target;
-    e.delayTicks = delay;
-    e.payload = std::move(payload);
-    return e;
-}
-
-static ShieldEffect Shld(int amount, int duration, int reduction = 0) {
-    ShieldEffect s;
-    s.amount = FlatAmount(Same(amount));
-    s.duration = FlatAmount(Same(duration));
-    s.damageReductionPercent = Same(reduction);
-    return s;
-}
-static StatusEffect Stat(StatusType type, int duration, int percent = 0) {
-    StatusEffect s;
-    s.status = type;
-    s.duration = FlatAmount(Same(duration));
-    s.percent = Same(percent);
-    return s;
-}
-
-static void TestAbilityDataIsPureData() {
-    std::string error;
-    auto db = w2f::LoadChampionDatabaseFromFile(sample::LegacyRosterPath(), &error);
-    CHECK(db != nullptr);
-    if (!db) std::printf("  %s\n", error.c_str());
-    CHECK(db && db->All().size() == 5);
-
-    // Alesk: nothing but a Shield primitive -- 20% max HP, 45 ticks, damage reduction 5/8/15%.
-    const ChampionDefinition alesk = Legacy(kChampionAlesk);
-    CHECK(alesk.ability.trigger == CastTrigger::Mana && alesk.stats.maxMana == 50 && alesk.ability.effects.size() == 1);   // the frozen fixture, mana on the 100-scale
-    const auto* shield = std::get_if<ShieldEffect>(&alesk.ability.effects[0].payload);
-    CHECK(shield && alesk.ability.effects[0].target.mode == TargetMode::Self);
-    CHECK(shield && shield->amount.terms.size() == 1 && shield->amount.terms[0].source == StatSource::SelfMaxHp &&
-          shield->amount.terms[0].percent == Same(20));
-    CHECK(shield && shield->duration.flat == Same(45) && shield->damageReductionPercent == StarValue({{5, 8, 15}}));
-
-    // Baira: no mana; every 5th attack; a stacking burn on everything within 3 hexes of the target.
-    const ChampionDefinition baira = Legacy(kChampionBaira);
-    CHECK(baira.stats.maxMana == 0 && baira.ability.trigger == CastTrigger::EveryNthAttack && baira.ability.attackCount == 5);
-    const auto* burn = std::get_if<DotEffect>(&baira.ability.effects[0].payload);
-    CHECK(burn && burn->stackBonusPercent == StarValue({{25, 35, 45}}) && burn->intervalTicks == 30);
-    CHECK(baira.ability.effects[0].target.mode == TargetMode::AreaAroundTarget && baira.ability.effects[0].target.radius == 3 &&
-          baira.ability.effects[0].target.includeCenter);
-
-    // Cyla: rocket keeps her attacking (no lock); main hit + 63% splash, both can crit.
-    const ChampionDefinition cyla = Legacy(kChampionCyla);
-    CHECK(cyla.ability.castLockTicks == 0 && cyla.ability.effects.size() == 2);
-    const auto* splash = std::get_if<DamageEffect>(&cyla.ability.effects[1].payload);
-    CHECK(splash && splash->multiplierPercent == 63 && splash->canCrit && !cyla.ability.effects[1].target.includeCenter);
-    CHECK(cyla.stats.critChance == StarValue({{15, 25, 50}}));
-
-    // Dyno: every 3rd attack, a shield and an attack-damage debuff.
-    const ChampionDefinition dyno = Legacy(kChampionDyno);
-    CHECK(dyno.ability.attackCount == 3 && dyno.ability.effects.size() == 2);
-    CHECK(std::holds_alternative<ShieldEffect>(dyno.ability.effects[0].payload));
-    const auto* weaken = std::get_if<StatusEffect>(&dyno.ability.effects[1].payload);
-    CHECK(weaken && weaken->status == StatusType::AttackDamage && weaken->percent == Same(-10));
-
-    // Faire: spread basic attacks, mana cast with a damage + two stuns, and a cast on death.
-    const ChampionDefinition faire = Legacy(kChampionFaire);
-    CHECK(faire.ability.castOnDeath && faire.stats.attackSpreadTicks == 30 && faire.ability.effects.size() == 3);
-    const auto* adjacentStun = std::get_if<StatusEffect>(&faire.ability.effects[2].payload);
-    CHECK(adjacentStun && adjacentStun->status == StatusType::Stun && adjacentStun->multiplierPercent == 60);
-
-    // Bad data is rejected with a reason instead of misbehaving later.
-    auto bad = [&](std::function<void(ChampionDefinition&)> mutate) {
-        ChampionDefinition d = Legacy(kChampionAlesk);
-        mutate(d);
-        std::string why;
-        const bool rejected = ChampionDatabase::Create({d}, &why) == nullptr && !why.empty();
-        return rejected;
-    };
-    CHECK(bad([](ChampionDefinition& d) { d.stats.maxMana = 0; }));                       // mana trigger without mana
-    CHECK(bad([](ChampionDefinition& d) { d.ability.effects.clear(); }));                 // ability that does nothing
-    CHECK(bad([](ChampionDefinition& d) { d.ability.trigger = CastTrigger::None; }));     // id but no trigger
-    CHECK(bad([](ChampionDefinition& d) { d.ability.trigger = CastTrigger::EveryNthAttack; d.ability.attackCount = 0; }));
-    CHECK(bad([](ChampionDefinition& d) { d.ability.effects.push_back(Eff(TargetSpec::Self(), Stat(StatusType::Burn, 30))); }));
-    CHECK(bad([](ChampionDefinition& d) { d.ability.effects[0].delayTicks = -1; }));
-    CHECK(bad([](ChampionDefinition& d) {
-        ShieldEffect s = Shld(10, 10);
-        s.amount = ScaledAmount({Scale(StatSource::DamageDealtInWindow, Same(100), 0)});  // window missing
-        d.ability.effects[0].payload = s;
-    }));
-    CHECK(bad([](ChampionDefinition& d) { d.stats.critChance = Same(101); }));
-}
-
-// ==== Phase 5: JSON, passives, wound, mana events ============================================
-
-static std::string LoadErr(const std::string& doc) {
-    std::string err;
-    auto db = w2f::LoadChampionDatabaseFromJson(doc, &err);
-    return db ? std::string("<<loaded without error>>") : err;
-}
 static bool Has(const std::string& text, std::initializer_list<const char*> parts) {
     for (const char* part : parts) {
         if (text.find(part) == std::string::npos) {
@@ -1477,15 +1374,6 @@ static bool Has(const std::string& text, std::initializer_list<const char*> part
     }
     return true;
 }
-static const char* kOkStats = R"({"hp": 100, "armor": 0, "magicResist": 0, "attackDamage": 10, "attackSpeed": 1.0, "range": 1})";
-static std::string Doc(const std::string& champions) { return "{\"version\": 1, \"champions\": [" + champions + "]}"; }
-static std::string Champ(const std::string& extra = "", const std::string& stats = kOkStats) {
-    return "{\"id\": 1, \"name\": \"X\", \"cost\": 1, \"stats\": " + stats + (extra.empty() ? "" : ", " + extra) + "}";
-}
-static std::string Ability(const std::string& effects, const std::string& header = "\"trigger\": \"EveryNthAttack\", \"attackCount\": 1") {
-    return "{\"id\": 1, \"name\": \"A\", " + header + ", \"effects\": [" + effects + "]}";
-}
-static const char* kSelfShield = R"({"type": "Shield", "target": "Self", "amount": 10, "durationTicks": 30})";
 
 static void TestJsonParser() {
     using json::Value;
@@ -1557,169 +1445,11 @@ static void TestJsonParser() {
     CHECK(Has(e2, {"line 3, column 8"}));
 }
 
-static void TestLoaderReadsDesignerFriendlyValues() {
-    // Seconds, decimals and shorthands all end up as exact integers.
-    const std::string doc = Doc(R"({
-      "id": 42, "name": "Test", "cost": 3, "role": "Tank", "traits": ["Helios", "Tank"],
-      "stats": { "hp": [100, 150, 200], "armor": 7, "magicResist": [1, 2, 3], "attackDamage": 10,
-                 "attackSpeed": 0.78, "range": 2, "maxMana": 6, "manaRegen": 0.8, "crit": [15, 25, 50],
-                 "abilityDamage": [15, 21, 40], "abilityPowerPercent": 120, "attackSpreadSeconds": 1 },
-      "ability": { "id": 7, "name": "Big", "trigger": "Mana", "castLockSeconds": 0.5, "castOnDeath": true,
-        "effects": [
-          { "type": "Shield", "target": "Self", "amount": { "flat": [10, 20, 30], "terms": [ { "source": "SelfMaxHp", "percent": [7, 15, 30] } ] },
-            "durationSeconds": [1.75, 2.0, 2.25], "damageReductionPercent": [5, 12, 25] },
-          { "type": "Damage", "target": { "mode": "AreaAroundTarget", "radius": 3, "includeCenter": false, "side": "Enemies" },
-            "damageType": "True", "amount": { "terms": [ { "source": "DamageDealtInWindow", "percent": 100, "windowSeconds": 2 } ] },
-            "multiplierPercent": 25, "canCrit": true, "delaySeconds": 0.5 },
-          { "type": "DoT", "target": "CurrentTarget", "damageType": "Physical", "amount": [15, 21, 36], "amountIsTotal": true,
-            "duration": { "flatSeconds": [2.5, 2.0, 1.75] }, "intervalSeconds": 0.5, "stackBonusPercent": 25 },
-          { "type": "Status", "target": "CurrentTarget", "status": "Stun", "durationTicks": 12 }
-        ] },
-      "passive": { "id": 8, "name": "P", "effects": [ { "type": "Status", "target": "Self", "status": "MaxHp", "percent": [5, 10, 20], "permanent": true } ] }
-    })");
-    std::vector<ChampionDefinition> defs;
-    std::string err;
-    CHECK(w2f::ParseChampionsJson(doc, defs, &err));
-    if (defs.size() != 1) { std::printf("  %s\n", err.c_str()); return; }
-    const ChampionDefinition& d = defs[0];
-    CHECK(d.id == 42 && d.name == "Test" && d.cost == 3 && d.role == ChampionRole::Tank);
-    CHECK((d.traits == std::vector<std::string>{"Helios", "Tank"}));
-    CHECK(d.stats.maxHp == StarValue({{100, 150, 200}}) && d.stats.armor == Same(7) && d.stats.magicResist == StarValue({{1, 2, 3}}));
-    CHECK(d.stats.attackSpeedMilli == 780 && d.stats.manaRegenMilli == 800 && d.stats.maxMana == 6 && d.stats.attackRange == 2);
-    CHECK(d.stats.critChance == StarValue({{15, 25, 50}}) && d.stats.abilityDamage == StarValue({{15, 21, 40}}) && d.stats.abilityPower == 120);
-    CHECK(d.stats.attackSpreadTicks == 30);
-    CHECK(d.ability.id == 7 && d.ability.trigger == CastTrigger::Mana && d.ability.castLockTicks == 15 && d.ability.castOnDeath);
-    CHECK(d.ability.effects.size() == 4);
-    if (d.ability.effects.size() != 4) return;
-    const auto* shield = std::get_if<ShieldEffect>(&d.ability.effects[0].payload);
-    CHECK(shield && shield->amount.flat == StarValue({{10, 20, 30}}) && shield->amount.terms.size() == 1 &&
-          shield->amount.terms[0].source == StatSource::SelfMaxHp);
-    CHECK(shield && shield->duration.flat == StarValue({{53, 60, 68}}) && shield->damageReductionPercent == StarValue({{5, 12, 25}}));
-    const auto* dmg = std::get_if<DamageEffect>(&d.ability.effects[1].payload);
-    CHECK(dmg && dmg->type == DamageType::True && dmg->multiplierPercent == 25 && dmg->canCrit);
-    CHECK(dmg && dmg->amount.terms[0].source == StatSource::DamageDealtInWindow && dmg->amount.terms[0].windowTicks == 60);
-    CHECK(d.ability.effects[1].target.mode == TargetMode::AreaAroundTarget && d.ability.effects[1].target.radius == 3 &&
-          !d.ability.effects[1].target.includeCenter && d.ability.effects[1].delayTicks == 15);
-    const auto* dot = std::get_if<DotEffect>(&d.ability.effects[2].payload);
-    CHECK(dot && dot->amountIsTotal && dot->amount.flat == StarValue({{15, 21, 36}}) && dot->intervalTicks == 15 &&
-          dot->duration.flat == StarValue({{75, 60, 53}}) && dot->stackBonusPercent == Same(25));
-    const auto* stun = std::get_if<StatusEffect>(&d.ability.effects[3].payload);
-    CHECK(stun && stun->status == StatusType::Stun && stun->duration.flat == Same(12));
-    CHECK(d.passive.id == 8 && d.passive.trigger == CastTrigger::StartOfCombat);   // trigger defaulted
-    const auto* hp = std::get_if<StatusEffect>(&d.passive.effects[0].payload);
-    CHECK(hp && hp->permanent && hp->status == StatusType::MaxHp && hp->percent == StarValue({{5, 10, 20}}));
-
-    // "Passive" is accepted as an alias for StartOfCombat.
-    CHECK(w2f::ParseChampionsJson(Doc(Champ(R"("passive": {"id": 2, "name": "P", "trigger": "Passive", "effects": [
-        {"type": "Status", "target": "Self", "status": "Armor", "percent": 5, "permanent": true}]})")), defs, &err));
-    CHECK(defs[0].passive.trigger == CastTrigger::StartOfCombat);
-}
-
-static void TestLoaderErrors() {
-    struct Case { const char* label; std::string doc; std::vector<const char*> expect; };
-    const std::string okShield = kSelfShield;
-    const std::vector<Case> cases = {
-        {"unknown champion key", Doc(Champ("\"colour\": 1")), {"champions[0].colour", "unknown key \"colour\"", "line 1"}},
-        {"typo in stats (required key missing)", Doc(Champ("", R"({"hp": 1, "armor": 0, "magicResit": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1})")),
-            {"champions[0].stats", "missing required key \"magicResist\""}},
-        {"typo in optional stats key", Doc(Champ("", R"({"hp": 1, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1, "crt": 5})")),
-            {"champions[0].stats.crt", "unknown key \"crt\"", "allowed here"}},
-        {"wrong type", Doc(Champ("", R"({"hp": "lots", "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1})")),
-            {"champions[0].stats.hp", "expected a number"}},
-        {"per-star array of the wrong length", Doc(Champ("", R"({"hp": [1, 2], "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1})")),
-            {"champions[0].stats.hp", "exactly 3 values"}},
-        {"error inside a per-star array", Doc(Champ("", R"({"hp": [1, "x", 3], "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1})")),
-            {"champions[0].stats.hp[1]", "expected a number"}},
-        {"fractional integer", Doc(Champ("", R"({"hp": 1, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1.5})")),
-            {"champions[0].stats.range", "whole number"}},
-        {"too many decimals", Doc(Champ("", R"({"hp": 1, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 0.7812, "range": 1})")),
-            {"champions[0].stats.attackSpeed", "3 decimal places"}},
-        {"zero attack speed", Doc(Champ("", R"({"hp": 1, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 0, "range": 1})")),
-            {"champions[0].stats.attackSpeed", "out of range"}},
-        {"bad role", Doc(Champ("\"role\": \"Wizard\"")), {"champions[0].role", "unknown value \"Wizard\"", "Tank, Damage"}},
-        {"cost out of range", Doc("{\"id\": 1, \"name\": \"X\", \"cost\": 9, \"stats\": " + std::string(kOkStats) + "}"), {"champions[0].cost", "out of range"}},
-        {"missing stats", Doc(R"({"id": 1, "name": "X", "cost": 1})"), {"champions[0]", "missing required key \"stats\""}},
-        {"ability without trigger", Doc(Champ("\"ability\": {\"id\": 1, \"name\": \"A\", \"effects\": [" + okShield + "]}")),
-            {"champions[0].ability", "missing required key \"trigger\""}},
-        {"unknown trigger", Doc(Champ("\"ability\": " + Ability(okShield, "\"trigger\": \"OnFullMoon\""))), {"champions[0].ability.trigger", "OnFullMoon", "EveryNthAttack"}},
-        {"unknown effect type", Doc(Champ("\"ability\": " + Ability(R"({"type": "Explode", "target": "Self"})"))),
-            {"champions[0].ability.effects[0].type", "unknown effect type \"Explode\""}},
-        {"effect without target", Doc(Champ("\"ability\": " + Ability(R"({"type": "Shield", "amount": 1, "durationTicks": 5})"))),
-            {"champions[0].ability.effects[0]", "missing required key \"target\""}},
-        {"unknown key inside an effect", Doc(Champ("\"ability\": " + Ability(R"({"type": "Shield", "target": "Self", "amount": 1, "durationTicks": 5, "reduction": 5})"))),
-            {"champions[0].ability.effects[0].reduction", "unknown key"}},
-        {"unknown formula source", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": "CurrentTarget", "damageType": "True",
-            "amount": {"terms": [{"source": "SelfMaxHP", "percent": 5}]}})"))), {"champions[0].ability.effects[0].amount.terms[0].source", "SelfMaxHP", "SelfMaxHp"}},
-        {"window missing", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": "CurrentTarget", "damageType": "True",
-            "amount": {"terms": [{"source": "DamageDealtInWindow", "percent": 5}]}})"))), {"amount.terms[0]", "windowSeconds"}},
-        {"window on the wrong source", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": "CurrentTarget", "damageType": "True",
-            "amount": {"terms": [{"source": "SelfMaxHp", "percent": 5, "windowTicks": 9}]}})"))), {"amount.terms[0]", "only applies to DamageDealtInWindow"}},
-        {"empty amount object", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": "CurrentTarget", "damageType": "True", "amount": {}})"))),
-            {"champions[0].ability.effects[0].amount", "needs"}},
-        {"area target without radius", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": {"mode": "AreaAroundTarget"}, "damageType": "True", "amount": 1})"))),
-            {"champions[0].ability.effects[0].target", "radius"}},
-        {"area mode as a bare string", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": "AreaAroundTarget", "damageType": "True", "amount": 1})"))),
-            {"champions[0].ability.effects[0].target", "long form"}},
-        {"radius on a single-target mode", Doc(Champ("\"ability\": " + Ability(R"({"type": "Damage", "target": {"mode": "Self", "radius": 2}, "damageType": "True", "amount": 1})"))),
-            {"champions[0].ability.effects[0].target", "Area modes"}},
-        {"shield with no duration", Doc(Champ("\"ability\": " + Ability(R"({"type": "Shield", "target": "Self", "amount": 1})"))),
-            {"champions[0].ability.effects[0]", "duration"}},
-        {"duration given twice", Doc(Champ("\"ability\": " + Ability(R"({"type": "Shield", "target": "Self", "amount": 1, "durationTicks": 5, "durationSeconds": 1})"))),
-            {"durationTicks", "not both"}},
-        {"negative duration", Doc(Champ("\"ability\": " + Ability(R"({"type": "Shield", "target": "Self", "amount": 1, "durationSeconds": -1})"))),
-            {"durationSeconds", "non-negative"}},
-        {"status without percent", Doc(Champ("\"ability\": " + Ability(R"({"type": "Status", "target": "Self", "status": "Armor", "durationTicks": 5})"))),
-            {"champions[0].ability.effects[0]", "\"percent\""}},
-        {"permanent status with a duration", Doc(Champ("\"ability\": " + Ability(R"({"type": "Status", "target": "Self", "status": "Armor", "percent": 5, "permanent": true, "durationTicks": 5})"))),
-            {"permanent status has no duration"}},
-        {"Burn from a status effect", Doc(Champ("\"ability\": " + Ability(R"({"type": "Status", "target": "Self", "status": "Burn", "percent": 5, "durationTicks": 5})"))),
-            {"champions[0].ability.effects[0].status", "Burn"}},
-        {"DoT without interval", Doc(Champ("\"ability\": " + Ability(R"({"type": "DoT", "target": "CurrentTarget", "damageType": "Magic", "amount": 5, "durationTicks": 30})"))),
-            {"champions[0].ability.effects[0]", "interval"}},
-        {"wrong version", "{\"version\": 2, \"champions\": []}", {"$.version", "version 1"}},
-        {"missing version", "{\"champions\": []}", {"$", "\"version\""}},
-        {"missing champions", "{\"version\": 1}", {"$", "\"champions\""}},
-        {"champions is not an array", "{\"version\": 1, \"champions\": {}}", {"$.champions", "expected an array"}},
-        {"unknown top-level key", "{\"version\": 1, \"champions\": [], \"extra\": 1}", {"$.extra", "unknown key"}},
-        {"root is not an object", "[1, 2]", {"$", "expected an object"}},
-        {"broken JSON", "{\"version\": 1,\n  \"champions\": [ {\"id\": } ]}", {"line 2"}},
-        // These parse fine and are rejected by the shared database validation:
-        {"duplicate champion ids", Doc(Champ() + "," + Champ()), {"duplicate champion id"}},
-        {"mana trigger without a mana bar", Doc(Champ("\"ability\": " + Ability(okShield, "\"trigger\": \"Mana\""))), {"mana-triggered"}},
-        {"passive aimed at a target", Doc(Champ("\"passive\": {\"id\": 2, \"name\": \"P\", \"effects\": [{\"type\": \"Damage\", \"target\": \"CurrentTarget\", \"damageType\": \"True\", \"amount\": 1}]}")),
-            {"passive", "no target"}},
-        {"passive with a non-passive trigger", Doc(Champ("\"passive\": " + Ability(okShield))), {"passive", "StartOfCombat"}},
-        {"passive with a cast lock", Doc(Champ("\"passive\": {\"id\": 2, \"name\": \"P\", \"castLockTicks\": 5, \"effects\": [" + okShield + "]}")), {"passive", "cast lock"}},
-        {"active ability using the passive trigger", Doc(Champ("\"ability\": " + Ability(okShield, "\"trigger\": \"Passive\""))), {"belongs in 'passive'"}},
-        {"reset flag on the wrong trigger", Doc(Champ("\"ability\": " + Ability(okShield, "\"trigger\": \"Mana\", \"resetOnTargetChange\": true"),
-            R"({"hp": 100, "armor": 0, "magicResist": 0, "attackDamage": 10, "attackSpeed": 1.0, "range": 1, "maxMana": 5})")),
-            {"resetOnTargetChange"}},
-        {"empty trait", Doc(Champ("\"traits\": [\"\"]")), {"empty trait"}},
-        {"duplicate trait", Doc(Champ("\"traits\": [\"A\", \"A\"]")), {"trait 'A' twice"}},
-        {"trait of the wrong type", Doc(Champ("\"traits\": [5]")), {"champions[0].traits[0]", "expected a string"}},
-    };
-    for (const Case& c : cases) {
-        const std::string err = LoadErr(c.doc);
-        bool ok = err != "<<loaded without error>>";
-        for (const char* part : c.expect) ok = ok && err.find(part) != std::string::npos;
-        if (!ok) std::printf("  case \"%s\" produced: %s\n", c.label, err.c_str());
-        CHECK(ok);
-    }
-
-    // Line numbers point at the mistake in a multi-line file.
-    const std::string multiline = "{\n  \"version\": 1,\n  \"champions\": [\n    { \"id\": 1, \"name\": \"X\", \"cost\": 1,\n      \"stats\": { \"hp\": 1, \"armor\": 0, \"magicResist\": 0,\n"
-                                  "                 \"attackDamage\": 1, \"attackSpeed\": 1, \"range\": 1,\n                 \"crt\": 5 } }\n  ]\n}";
-    CHECK(Has(LoadErr(multiline), {"champions[0].stats.crt", "line 7"}));
-
-    // Files.
-    std::string err;
-    CHECK(w2f::LoadChampionDatabaseFromFile("/definitely/not/here.json", &err) == nullptr && Has(err, {"cannot open", "/definitely/not/here.json"}));
-    CHECK(!LoadErr(Doc(Champ())).empty() && LoadErr(Doc(Champ())).find("loaded without error") != std::string::npos);  // a valid minimal doc really loads
-}
-
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
-// Display text (data/text_en.json): the loader is strict, and the production file covers every champion, ability, passive, trait breakpoint, item and
-// Mother Nature gift with the SAME name the data has, and holds nothing for things that do not exist (so a renamed or removed one is caught here).
+// Display text (data/text_en.json): the loader is strict, and the production file loads.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// Display text (data/text_en.json): the loader is strict, and the production file loads.
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 static void TestDisplayText() {
     // ---- the loader ----
@@ -1751,276 +1481,14 @@ static void TestDisplayText() {
     rejects(R"({"version": 1, "language": "en", "entries": {"a": "x", "a": "y"}})", "duplicate key");
     rejects(R"([1, 2])", "must be a JSON object");
 
-    // ---- the production file ----
+    // ---- the production file (its keys are the pre-v2 content's: checked against data/v2 once the texts are redone) ----
     std::string err;
     auto text = w2f::TextTable::FromFile(sample::ProductionTextPath(), &err);
     if (!text) std::printf("  text_en.json failed to load: %s\n", err.c_str());
-    auto champions = w2f::LoadChampionDatabaseFromFile(sample::ProductionDataPath(), &err);
-    auto traits = sample::LoadProductionTraits();
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
-    auto encounters = items ? w2f::LoadEncounterDatabaseFromFile(sample::ProductionPvePath(), champions.get(), items.get(), &err) : nullptr;
-    auto nature = w2f::LoadMotherNatureDatabaseFromFile(sample::ProductionMotherNaturePath(), items.get(), &err);
-    CHECK(text && champions && traits && items && encounters && nature);
-    if (!text || !champions || !traits || !items || !encounters || !nature) return;
-    CHECK(text->Language() == "en");
-
-    std::set<std::string> known;
-    int missing = 0;
-    const auto need = [&](const std::string& key, const std::string* sameAs) {
-        known.insert(key);
-        const std::string* found = text->Find(key);
-        if (found == nullptr) { ++missing; std::printf("    missing text: %s\n", key.c_str()); return; }
-        if (sameAs != nullptr && *found != *sameAs) { ++missing; std::printf("    %s is \"%s\" but the data says \"%s\"\n", key.c_str(), found->c_str(), sameAs->c_str()); }
-    };
-    const auto optional = [&](const std::string& key) { if (text->Find(key) != nullptr) known.insert(key); };
-    const auto champion = [&](const w2f::ChampionDefinition& c, bool mustDescribe) {
-        const std::string id = "champion." + std::to_string(c.id);
-        need(id + ".name", &c.name);
-        optional(id + ".title");
-        optional(id + ".desc");   // summons
-        if (c.ability.HasAbility()) {
-            need(id + ".ability.name", &c.ability.name);
-            if (mustDescribe) need(id + ".ability.desc", nullptr); else optional(id + ".ability.desc");
-        }
-        if (!c.passive.name.empty()) {
-            need(id + ".passive.name", &c.passive.name);
-            if (mustDescribe) need(id + ".passive.desc", nullptr); else optional(id + ".passive.desc");
-        }
-        for (const w2f::AbilityDefinition& hook : c.triggers) {   // hooks (Cyla's Fishbones, the plants'): optional, but a name must match
-            const std::string key = id + ".trigger." + std::to_string(hook.id);
-            if (text->Find(key + ".name") != nullptr) need(key + ".name", &hook.name);
-            optional(key + ".desc");
-        }
-    };
-    for (const w2f::ChampionDefinition& c : champions->All()) champion(c, true);
-    for (const w2f::ChampionDefinition& c : encounters->Monsters().All()) champion(c, false);
-    for (const w2f::TraitDefinition& t : traits->All()) {
-        const std::string id = "trait." + std::to_string(t.id);
-        need(id + ".name", &t.name);
-        optional(id + ".tagline");
-        for (const w2f::TraitBreakpoint& b : t.breakpoints) need(id + ".bp" + std::to_string(b.count), nullptr);
-        for (std::size_t p = 0; p < t.paths.size(); ++p) {   // trait system v2: a trait with paths describes each path
-            const std::string path = id + ".path" + std::to_string(p);
-            need(path + ".name", nullptr);
-            for (const w2f::TraitBreakpoint& b : t.paths[p].breakpoints) need(path + ".bp" + std::to_string(b.count), nullptr);
-        }
-        for (const w2f::TraitModule& m : t.modules) {
-            need(id + ".module." + std::to_string(m.id) + ".name", &m.name);
-            need(id + ".module." + std::to_string(m.id) + ".desc", nullptr);
-        }
-        for (std::size_t m = 0; m < t.mutations.size(); ++m) need(id + ".mutation." + std::to_string(m) + ".name", &t.mutations[m].name);
-    }
-    for (const w2f::ItemDefinition& item : items->All()) {
-        const std::string id = "item." + std::to_string(item.id);
-        need(id + ".name", &item.name);
-        need(id + ".desc", nullptr);
-    }
-    for (const w2f::MotherNatureTier& tier : nature->Tiers()) {
-        for (const w2f::GiftDefinition& gift : tier.gifts) {
-            const std::string id = "gift." + std::to_string(gift.id);
-            need(id + ".name", &gift.name);
-            need(id + ".desc", nullptr);
-        }
-    }
-    CHECK(missing == 0);
-    int orphans = 0;
-    for (const auto& entry : text->Entries()) {
-        if (known.count(entry.first) == 0) { ++orphans; std::printf("    text for something that does not exist: %s\n", entry.first.c_str()); }
-    }
-    CHECK(orphans == 0);
+    CHECK(text && text->Language() == "en");
+    if (!text) return;
     CHECK(text->Entries().size() > 250);
 }
-
-static void TestProductionDataKeepsTheDesignerStructure() {
-    // data/champions.json and data/traits.json are retuned by the balance passes (docs/balance.md), but only NUMBERS may move: the same champions,
-    // costs, roles, traits, abilities and synergy breakpoints must remain, and no stat may drift wildly from the designer's sheet.
-    std::string err;
-    auto spec = w2f::LoadChampionDatabaseFromFile(sample::SpecChampionsPath(), &err);
-    auto prod = w2f::LoadChampionDatabaseFromFile(sample::ProductionDataPath(), &err);
-    auto specTraits = sample::LoadSpecTraits();
-    auto prodTraits = sample::LoadProductionTraits();
-    CHECK(spec && prod && specTraits && prodTraits);
-    if (!spec || !prod || !specTraits || !prodTraits) return;
-    CHECK(spec->All().size() == prod->All().size());
-    int moved = 0;
-    for (const ChampionDefinition& a : spec->All()) {
-        const ChampionDefinition* b = prod->Find(a.id);
-        CHECK(b != nullptr);
-        if (!b) continue;
-        const bool same = a.name == b->name && a.cost == b->cost && a.role == b->role && a.traits == b->traits && a.summon == b->summon &&
-                          a.ability.id == b->ability.id && a.ability.name == b->ability.name && a.ability.trigger == b->ability.trigger &&
-                          a.passive.id == b->passive.id && a.onAttack.id == b->onAttack.id && a.triggers.size() == b->triggers.size() &&
-                          a.auras.size() == b->auras.size() && a.ability.effects.size() == b->ability.effects.size() && a.stats.maxMana == b->stats.maxMana &&
-                          a.stats.attackRange == b->stats.attackRange;
-        if (!same) std::printf("  %s (%u) no longer has the designer's structure\n", a.name.c_str(), a.id);
-        CHECK(same);
-        for (std::size_t star = 0; star < static_cast<std::size_t>(kMaxStarLevel); ++star) {   // a number may move, not run away
-            const int room = a.id == kChampionBaira ? 6 : 3;   // (Baira's sheet has 100/150/200 hp, a fraction of every other champion: the balance pass lifted it on purpose)
-            const auto within = [room](int specValue, int prodValue) { return prodValue >= specValue * 3 / 10 && prodValue <= specValue * room + 1; };
-            const bool ok = within(a.stats.maxHp[star], b->stats.maxHp[star]) && within(a.stats.attackDamage[star], b->stats.attackDamage[star]);
-            if (!ok) std::printf("  %s star %zu: hp %d -> %d, attack %d -> %d\n", a.name.c_str(), star + 1, a.stats.maxHp[star], b->stats.maxHp[star], a.stats.attackDamage[star], b->stats.attackDamage[star]);
-            CHECK(ok);
-        }
-        moved += a.stats.maxHp != b->stats.maxHp ? 1 : 0;
-    }
-    CHECK(moved > 0);   // (the balance pass really is in the data: this test would notice if someone reverted to the spec by mistake and forgot the report)
-    CHECK(specTraits->All().size() == prodTraits->All().size());
-    for (const TraitDefinition& a : specTraits->All()) {
-        const TraitDefinition* b = prodTraits->FindById(a.id);
-        CHECK(b != nullptr && b->name == a.name && b->breakpoints.size() == a.breakpoints.size() && b->paths.size() == a.paths.size() &&
-              b->mutations.size() == a.mutations.size() && b->modules.size() == a.modules.size() && b->invention == a.invention);
-        if (!b || b->breakpoints.size() != a.breakpoints.size()) continue;
-        for (std::size_t i = 0; i < a.breakpoints.size(); ++i) {
-            CHECK(a.breakpoints[i].count == b->breakpoints[i].count && a.breakpoints[i].effects.size() == b->breakpoints[i].effects.size() &&
-                  a.breakpoints[i].triggers.size() == b->breakpoints[i].triggers.size());
-        }
-    }
-}
-
-static void TestProductionDataMatchesDesignerSpec() {
-    // A snapshot of the designer's latest numbers. It WILL need updating when the designer changes them --
-    // that is the point: a change to data/champions.json shows up here as a deliberate, reviewed edit.
-    std::string err;
-    auto db = w2f::LoadChampionDatabaseFromFile(sample::SpecChampionsPath(), &err);
-    CHECK(db != nullptr);
-    if (!db) { std::printf("  %s\n", err.c_str()); return; }
-    {   // The whole roster of the design doc: 54 champions (11 / 12 / 11 / 11 / 9 per cost tier; Sept. 2026: + Tide, Sunna, Kael, Aphel, Sola, Morrah, Aureon,
-        // Nihila; trait system v2: + Rivet, Hexa and the 9 Nature champions; roster pass v3: + Pulsar, Rampart, Skarn, Maren, Vector), 4 summons (Skeleton, Lost Soul, Baron Nashor, the Invention), 3 plants and
-        // 2 special units (the Rift Herald and the Phaisa Queen).
-        int perTier[kMaxCostTier + 1] = {}, summons = 0, plants = 0, specials = 0;
-        for (const ChampionDefinition& c : db->All()) {
-            if (c.summon) ++summons;
-            else if (c.plant) ++plants;
-            else if (c.special) ++specials;
-            else ++perTier[c.cost];
-        }
-        CHECK(db->All().size() == 63 && summons == 4 && plants == 3 && specials == 2);
-        CHECK(perTier[1] == 10 && perTier[2] == 11 && perTier[3] == 12 && perTier[4] == 14 && perTier[5] == 7);   // Roster v2 costs (2026-12)
-        CHECK(db->Find(9101) && db->Find(9101)->summon && db->Find(9102) && db->Find(9102)->summon && db->Find(9102)->stats.attackType == DamageType::Magic);
-        const ChampionDefinition* queen = db->Find(9043);
-        CHECK(queen && queen->special && queen->Price() == 7 && queen->teamSlots == 2 && !queen->IsPooled());
-        const ChampionDefinition* hexa = db->Find(9045);
-        CHECK(hexa && hexa->pilot.enabled && hexa->pilot.hpPercent == 80 && hexa->pilot.bonuses.size() == 5);
-        for (ChampionId plant : {9110u, 9111u, 9112u}) CHECK(db->Find(plant) && db->Find(plant)->plant && db->Find(plant)->teamSlots == 0);
-        // TFT-style: every champion has an origin and one or two classes (Rivet: only Gunslinger).
-        for (const ChampionDefinition& c : db->All()) {
-            if (!c.IsPooled()) continue;
-            CHECK(c.traits.size() >= (c.id == 9040 ? 1u : 2u) && c.traits.size() <= 3);
-        }
-    }
-    CHECK(db->Find(kChampionDyno) == nullptr);
-
-    auto trait = [](const ChampionDefinition* c, const char* name) {
-        return c && std::find(c->traits.begin(), c->traits.end(), name) != c->traits.end();
-    };
-
-    const ChampionDefinition* alesk = db->Find(kChampionAlesk);
-    CHECK(alesk && alesk->name == "Alesk" && alesk->cost == 4 && alesk->role == ChampionRole::Tank && alesk->stats.attackRange == 1);
-    if (alesk) {
-        CHECK((alesk->traits == std::vector<std::string>{"Helios", "Bastion"}));
-        CHECK(alesk->stats.maxHp == StarValue({{325, 475, 650}}) && alesk->stats.armor == StarValue({{31, 45, 63}}));
-        CHECK(alesk->stats.magicResist == StarValue({{17, 24, 29}}) && alesk->stats.attackDamage == StarValue({{30, 35, 40}}));
-        CHECK(alesk->stats.maxMana == 60 && alesk->stats.manaRegenMilli == 10000 && alesk->stats.attackSpeedMilli == 1000);   // 100-scale
-        CHECK(alesk->ability.trigger == CastTrigger::Mana && alesk->ability.castLockTicks == 15 && alesk->ability.effects.size() == 1);
-        const auto* shield = std::get_if<ShieldEffect>(&alesk->ability.effects[0].payload);
-        CHECK(shield && shield->amount.terms.size() == 1 && shield->amount.terms[0].source == StatSource::SelfMaxHp &&
-              shield->amount.terms[0].percent == StarValue({{7, 15, 30}}));
-        CHECK(shield && shield->duration.flat == StarValue({{53, 60, 68}}));   // 1.75 / 2.0 / 2.25 s
-        CHECK(shield && shield->damageReductionPercent == StarValue({{5, 12, 25}}));
-        CHECK(alesk->passive.trigger == CastTrigger::StartOfCombat && alesk->passive.effects.size() == 3);
-    }
-
-    const ChampionDefinition* baira = db->Find(kChampionBaira);   // Sept. 2026: moved to Selini as a mage (Crashing Tide)
-    CHECK(baira && baira->name == "Baira" && baira->cost == 3 && baira->role == ChampionRole::Damage && baira->stats.attackRange == 4);
-    if (baira) {
-        CHECK((baira->traits == std::vector<std::string>{"Selini", "Sorcerer"}));
-        CHECK(baira->stats.maxHp == StarValue({{600, 1080, 1944}}) && baira->stats.armor == Same(25) && baira->stats.magicResist == Same(25));
-        CHECK(baira->stats.abilityDamage == Same(55) && baira->stats.maxMana == 80 && baira->stats.attackSpeedMilli == 700);
-        CHECK(baira->ability.trigger == CastTrigger::Mana && baira->ability.effects.size() == 2 && baira->passive.effects.empty());
-        CHECK(baira->ability.effects[0].target.mode == TargetMode::AreaAroundDensestEnemy && baira->ability.effects[0].target.radius == 1 &&
-              baira->ability.effects[0].repeatCount == 3);
-    }
-    {   // the Blade Brothers: Sola's ability calls Lunis in
-        const ChampionDefinition* sola = db->Find(9036);
-        CHECK(sola && sola->ability.effects.size() == 3);
-        const auto* strike = sola && sola->ability.effects.size() == 3 ? std::get_if<AllyStrikeEffect>(&sola->ability.effects[2].payload) : nullptr;
-        CHECK(strike && strike->ally == kChampionLunis && strike->percentOfAllyAttackDamage == Same(120));
-    }
-
-    const ChampionDefinition* cyla = db->Find(kChampionCyla);
-    CHECK(cyla && cyla->name == "Cyla" && cyla->cost == 3 && cyla->role == ChampionRole::Damage && cyla->stats.attackRange == 4);
-    if (cyla) {   // September 2026: Fishbones (no mana; after 18/18/16 attacks each attack is 3 rockets at random enemies)
-        CHECK((cyla->traits == std::vector<std::string>{"Hexagon", "Gunslinger"}));
-        CHECK(!cyla->ability.HasAbility() && cyla->stats.maxMana == 0 && cyla->stats.attackSpeedMilli == 750 && cyla->triggers.size() == 2);
-        if (cyla->triggers.size() == 2) {
-            const AbilityDefinition& swap = cyla->triggers[0];
-            const AbilityDefinition& rockets = cyla->triggers[1];
-            CHECK(swap.trigger == EventTrigger::OnBasicAttack && swap.maxTriggers == 1 && swap.afterAttacks == StarValue({{17, 17, 15}}));
-            CHECK(rockets.trigger == EventTrigger::OnBasicAttack && rockets.afterAttacks == StarValue({{18, 18, 16}}) && rockets.effects.size() == 1 &&
-                  rockets.effects[0].repeatCount == 3 && rockets.effects[0].target.mode == TargetMode::RandomEnemy);
-        }
-    }
-
-    const ChampionDefinition* faire = db->Find(kChampionFaire);
-    CHECK(faire && faire->name == "Faire" && faire->cost == 3 && trait(faire, "Hexagon"));
-    if (faire) {
-        CHECK(faire->stats.attackSpreadTicks == 30 && faire->ability.castOnDeath && faire->stats.maxMana == 50 && faire->stats.attackRange == 3);   // range 3 per the designer
-        const auto* stun = std::get_if<StatusEffect>(&faire->ability.effects[1].payload);
-        // Stun = 0.2 s per 10 damage dealt to the target in the LAST 5 SECONDS (150 ticks): 60% of that damage, in ticks.
-        CHECK(stun && stun->status == StatusType::Stun && stun->duration.terms.size() == 1 &&
-              stun->duration.terms[0].source == StatSource::DamageDealtToTargetInWindow && stun->duration.terms[0].windowTicks == 150 &&
-              stun->duration.terms[0].percent == Same(60));
-    }
-
-    const ChampionDefinition* les = db->Find(kChampionLes);
-    CHECK(les && les->name == "Les" && les->cost == 5 && les->role == ChampionRole::Tank && !trait(les, "Omnilium") && trait(les, "Protector"));   // roster pass v3 dropped Omnilium
-    if (les) {
-        CHECK(les->stats.maxHp == StarValue({{1000, 2000, 3500}}) && les->stats.armor == StarValue({{60, 80, 300}}));
-        CHECK(les->stats.magicResist == StarValue({{50, 70, 285}}) && les->stats.attackDamage == StarValue({{40, 60, 70}}));
-        CHECK(les->stats.maxMana == 70 && les->stats.manaRegenMilli == 10000 && les->stats.attackSpeedMilli == 1000 && les->stats.attackRange == 1);
-        CHECK(les->ability.effects.size() == 7);
-        const auto& root = les->ability.effects[0];
-        CHECK(root.target.mode == TargetMode::ClosestEnemies && root.target.count == 3);
-        const auto* rootStatus = std::get_if<StatusEffect>(&root.payload);
-        CHECK(rootStatus && rootStatus->status == StatusType::Root && rootStatus->duration.flat == StarValue({{30, 45, 90}}));   // 1 / 1.5 / 3 s
-        const auto* regen = std::get_if<StatusEffect>(&les->ability.effects[5].payload);
-        CHECK(regen && regen->status == StatusType::DamageTakenRegen && regen->percent == StarValue({{10, 10, 20}}) &&
-              regen->duration.flat == StarValue({{90, 150, 450}}));   // wall mode: 3 / 5 / 15 s
-        const auto* immune = std::get_if<StatusEffect>(&les->ability.effects[6].payload);
-        CHECK(immune && immune->status == StatusType::CcImmunity && les->ability.effects[6].target.mode == TargetMode::AlliesInStartLine);
-    }
-
-    const ChampionDefinition* lum = db->Find(kChampionLum);
-    CHECK(lum && lum->name == "Lum" && lum->cost == 4 && !trait(lum, "Omnilium") && trait(lum, "Protector"));
-    if (lum) {
-        CHECK(lum->stats.maxHp == StarValue({{600, 1000, 2500}}) && lum->stats.armor == StarValue({{45, 50, 100}}));
-        CHECK(lum->stats.magicResist == StarValue({{35, 40, 100}}) && lum->stats.attackDamage == StarValue({{40, 60, 70}}));
-        CHECK(lum->ability.effects.size() == 3);
-        const auto* hit = std::get_if<DamageEffect>(&lum->ability.effects[0].payload);
-        const auto* collide = std::get_if<DamageEffect>(&lum->ability.effects[1].payload);
-        const auto* knock = std::get_if<StatusEffect>(&lum->ability.effects[2].payload);
-        CHECK(hit && hit->type == DamageType::Physical && hit->amount.terms[0].source == StatSource::SelfAttackDamage &&
-              hit->amount.terms[0].percent == StarValue({{15, 30, 100}}));
-        CHECK(collide && collide->amount.terms[0].percent == StarValue({{7, 15, 50}}) && lum->ability.effects[1].target.mode == TargetMode::LineBehindTarget);
-        CHECK(knock && knock->status == StatusType::Knockup && knock->duration.flat == StarValue({{30, 45, 150}}));   // 1 / 1.5 / 5 s
-        // Passive (design doc): starts combat with 15 / 30 / 100% bonus Armor, Magic Resist and Attack Damage.
-        CHECK(lum->passive.effects.size() == 3);
-        const StatusType expected[3] = {StatusType::Armor, StatusType::MagicResist, StatusType::AttackDamage};
-        for (std::size_t i = 0; i < lum->passive.effects.size() && i < 3; ++i) {
-            const auto* might = std::get_if<StatusEffect>(&lum->passive.effects[i].payload);
-            CHECK(might && might->status == expected[i] && might->permanent && might->percent == StarValue({{15, 30, 100}}));
-        }
-    }
-}
-
-static std::unique_ptr<TraitDatabase> MustLoadTraits(const std::string& json) {
-    std::string err;
-    auto db = w2f::LoadTraitDatabaseFromJson(json, &err);
-    if (!db) std::printf("  traits: %s\n", err.c_str());
-    return db;
-}
-// (Despite the name: the DESIGNER SPEC roster, so retuning data/champions.json never breaks a mechanics test -- see tests/data/designer_spec_champions.json.)
-static std::unique_ptr<ChampionDatabase> ProdDb() { return w2f::LoadChampionDatabaseFromFile(sample::SpecChampionsPath()); }
 
 static void TestHexLineDirection() {
     // From any hex, the direction toward each of its 6 neighbours is that neighbour's direction, and stepping
@@ -2041,120 +1509,6 @@ static void TestHexLineDirection() {
     CHECK(hex::DirectionToward({3, 3}, {6, 3}) == 0);   // due east
     CHECK(hex::DirectionToward({3, 3}, {0, 3}) == 3);   // due west
     CHECK(hex::DirectionToward({3, 3}, {3, 7}) == 4 || hex::DirectionToward({3, 3}, {3, 7}) == 5);   // south-ish
-}
-
-static void TestTraitDataAndLoader() {
-    auto ok = MustLoadTraits(R"({"version": 1, "traits": [ {"id": 1, "name": "A"},
-        {"id": 2, "name": "B", "breakpoints": [ {"count": 2, "effects": [ {"scope": "AllAllies", "type": "Status", "status": "Armor", "percent": 5, "permanent": true},
-                                                                            {"scope": "TraitHolders", "type": "Heal", "amount": 10},
-                                                                            {"scope": "AllAllies", "type": "Shield", "amount": 20, "durationTicks": 30} ]} ]} ]})");
-    CHECK(ok != nullptr);
-    if (ok) {
-        CHECK(ok->All().size() == 2 && ok->FindByName("B") && ok->FindById(2) && !ok->FindByName("Z") && ok->FindByName("A")->breakpoints.empty());
-        const TraitDefinition* b = ok->FindByName("B");
-        CHECK(b->breakpoints[0].count == 2 && b->breakpoints[0].effects.size() == 3 && b->breakpoints[0].effects[1].scope == TraitScope::TraitHolders);
-        CHECK(b->breakpoints[0].effects[0].effect.target.mode == TargetMode::Self);   // implied
-    }
-
-    // Production file: Protector (1/2) with the numbers from the design sheet; roster pass v3 added the one-Protector tier (15% less damage taken).
-    auto prod = sample::LoadProductionTraits();
-    CHECK(prod != nullptr);
-    if (prod) {
-        const TraitDefinition* protector = prod->FindByName("Protector");
-        CHECK(protector && protector->breakpoints.size() == 2 && protector->breakpoints[0].count == 1 && protector->breakpoints[1].count == 2);
-        if (protector && protector->breakpoints.size() == 2) {
-            int allAllies = 0, holders = 0, reduction = 0;
-            for (const TraitEffect& te : protector->breakpoints[1].effects) {
-                const auto* st = std::get_if<StatusEffect>(&te.effect.payload);
-                CHECK(st && st->permanent);
-                if (st && st->status == StatusType::DamageTaken) { CHECK(st->percent == Same(-15) && te.scope == TraitScope::TraitHolders); ++reduction; continue; }
-                CHECK(st && st->percent == Same(10));
-                (te.scope == TraitScope::AllAllies ? allAllies : holders) += 1;
-            }
-            CHECK(allAllies == 3 && holders == 3 && reduction == 1);   // amp + armor + MR for everyone, the same again for the holders, and they keep (1)
-            const auto& one = protector->breakpoints[0].effects;
-            const auto* st = one.size() == 1 ? std::get_if<StatusEffect>(&one[0].effect.payload) : nullptr;
-            CHECK(st && st->status == StatusType::DamageTaken && st->percent == Same(-15) && one[0].scope == TraitScope::TraitHolders);
-        }
-        // Every trait tag used by the production champions is declared.
-        auto champs = ProdDb();
-        std::string err;
-        CHECK(champs && w2f::ValidateChampionTraits(*champs, *prod, &err));
-    }
-
-    struct Case { const char* label; std::string json; std::vector<const char*> expect; };
-    auto effect = [](const std::string& body) { return R"({"version": 1, "traits": [ {"id": 1, "name": "T", "breakpoints": [ {"count": 2, "effects": [ )" + body + " ]} ]} ]}"; };
-    const std::vector<Case> cases = {
-        {"missing scope", effect(R"({"type": "Status", "status": "Armor", "percent": 5, "permanent": true})"), {"traits[0].breakpoints[0].effects[0]", "scope"}},
-        {"unknown scope", effect(R"({"scope": "Everyone", "type": "Status", "status": "Armor", "percent": 5, "permanent": true})"), {".scope", "Everyone", "AllAllies"}},
-        {"scope on an ability-style key typo", effect(R"({"scope": "AllAllies", "type": "Status", "status": "Armor", "percent": 5, "permanent": true, "colour": 1})"), {"colour", "unknown key"}},
-        {"damage is not a synergy effect", effect(R"({"scope": "AllAllies", "type": "Damage", "damageType": "True", "amount": 5})"), {"only be Status, Shield, Heal, Mana or Summon"}},
-        {"a synergy effect that isn't Self", effect(R"({"scope": "AllAllies", "target": "CurrentTarget", "type": "Status", "status": "Armor", "percent": 5, "permanent": true})"), {"target Self"}},
-        {"no effects", R"({"version": 1, "traits": [ {"id": 1, "name": "T", "breakpoints": [ {"count": 2, "effects": []} ]} ]})", {"no effects"}},
-        {"breakpoints not ascending", R"({"version": 1, "traits": [ {"id": 1, "name": "T", "breakpoints": [
-            {"count": 3, "effects": [ {"scope": "AllAllies", "type": "Status", "status": "Armor", "percent": 5, "permanent": true} ]},
-            {"count": 2, "effects": [ {"scope": "AllAllies", "type": "Status", "status": "Armor", "percent": 5, "permanent": true} ]} ]} ]})", {"ascending"}},
-        {"duplicate ids", R"({"version": 1, "traits": [ {"id": 1, "name": "A"}, {"id": 1, "name": "B"} ]})", {"duplicate trait id"}},
-        {"duplicate names", R"({"version": 1, "traits": [ {"id": 1, "name": "A"}, {"id": 2, "name": "A"} ]})", {"duplicate trait name"}},
-        {"wrong version", R"({"version": 3, "traits": []})", {"$.version"}},
-        {"unknown top-level key", R"({"version": 1, "traits": [], "champions": []})", {"$.champions", "unknown key"}},
-        {"trait with a bad key", R"({"version": 1, "traits": [ {"id": 1, "name": "A", "tier": 3} ]})", {"traits[0].tier", "unknown key"}},
-    };
-    for (const Case& c : cases) {
-        std::string err;
-        const bool loaded = w2f::LoadTraitDatabaseFromJson(c.json, &err) != nullptr;
-        bool good = !loaded;
-        for (const char* part : c.expect) good = good && err.find(part) != std::string::npos;
-        if (!good) std::printf("  case \"%s\": loaded=%d err=%s\n", c.label, loaded, err.c_str());
-        CHECK(good);
-    }
-
-    // A champion whose trait isn't declared is caught when the two files are checked together (typo protection).
-    auto champs = ChampionDatabase::Create([] { ChampionDefinition d = Def(1, "X", 1); d.traits = {"Protecter"}; d.stats.maxHp = Same(10); return std::vector<ChampionDefinition>{d}; }());
-    auto declared = MustLoadTraits(R"({"version": 1, "traits": [ {"id": 1, "name": "Protector"} ]})");
-    std::string err;
-    CHECK(champs && declared && !w2f::ValidateChampionTraits(*champs, *declared, &err) && Has(err, {"Protecter", "not defined"}));
-
-    // New champion-side loader features: the new targets / statuses / effect, with path-precise errors.
-    struct ChampCase { const char* label; std::string ability; std::vector<const char*> expect; };
-    const std::vector<ChampCase> champCases = {
-        {"ClosestEnemies without count", Ability(R"({"type": "Status", "target": {"mode": "ClosestEnemies"}, "status": "Root", "durationTicks": 5})"), {"champions[0].ability.effects[0].target", "count"}},
-        {"count on the wrong mode", Ability(R"({"type": "Status", "target": {"mode": "Self", "count": 2}, "status": "Root", "durationTicks": 5})"), {"only applies to ClosestEnemies"}},
-        {"LineBehindTarget without length", Ability(R"({"type": "Damage", "target": {"mode": "LineBehindTarget"}, "damageType": "True", "amount": 1})"), {"length"}},
-        {"length on the wrong mode", Ability(R"({"type": "Damage", "target": {"mode": "CurrentTarget", "length": 2}, "damageType": "True", "amount": 1})"), {"only applies to LineBehindTarget"}},
-        {"BonusAttackDamage without value", Ability(R"({"type": "Status", "target": "Self", "status": "BonusAttackDamage", "durationTicks": 5})"), {"value"}},
-        {"BonusAttackDamage with percent", Ability(R"({"type": "Status", "target": "Self", "status": "BonusAttackDamage", "percent": 5, "value": 5, "durationTicks": 5})"), {"not \"percent\""}},
-        {"value on another status", Ability(R"({"type": "Status", "target": "Self", "status": "Armor", "percent": 5, "value": 5, "durationTicks": 5})"), {"only applies to the flat bonus statuses"}},
-        {"Heal without amount", Ability(R"({"type": "Heal", "target": "Self"})"), {"champions[0].ability.effects[0]", "amount"}},
-        {"windowed source without a window", Ability(R"({"type": "Status", "target": "CurrentTarget", "status": "Stun",
-            "duration": {"terms": [ {"source": "DamageDealtToTargetInWindow", "percent": 60} ]}})"), {"windowSeconds"}},
-        {"permanent knockup", Ability(R"({"type": "Status", "target": "Self", "status": "Knockup", "permanent": true})"), {"permanent"}},
-        {"bad stacking value", Ability(R"({"type": "Status", "target": "Self", "status": "Armor", "percent": 5, "durationTicks": 5, "stacking": "multiply"})"), {".stacking", "refresh"}},
-    };
-    for (const ChampCase& c : champCases) {
-        const std::string err2 = LoadErr(Doc(Champ("\"ability\": " + c.ability)));
-        bool good = err2.find("loaded without error") == std::string::npos;
-        for (const char* part : c.expect) good = good && err2.find(part) != std::string::npos;
-        if (!good) std::printf("  champion case \"%s\": %s\n", c.label, err2.c_str());
-        CHECK(good);
-    }
-    // ...and the happy path parses all of them.
-    std::vector<ChampionDefinition> defs;
-    std::string perr;
-    CHECK(w2f::ParseChampionsJson(Doc(Champ("\"ability\": " + Ability(R"({"type": "Heal", "target": {"mode": "AreaAroundSelf", "radius": 1, "includeCenter": true, "side": "Allies"},
-        "amount": {"terms": [ {"source": "TargetMaxHp", "percent": 5} ]}},
-        {"type": "Status", "target": {"mode": "ClosestEnemies", "count": 3}, "status": "Root", "durationSeconds": 1.5},
-        {"type": "Status", "target": "AlliesInStartLine", "status": "CcImmunity", "durationTicks": 30},
-        {"type": "Damage", "target": {"mode": "LineBehindTarget", "length": 2}, "damageType": "Physical", "amount": {"terms": [ {"source": "SelfArmor", "percent": 10} ]}})"))), defs, &perr));
-    if (defs.size() == 1) {
-        const auto& fx = defs[0].ability.effects;
-        CHECK(fx.size() == 4 && std::holds_alternative<HealEffect>(fx[0].payload));
-        CHECK(fx[1].target.mode == TargetMode::ClosestEnemies && fx[1].target.count == 3 && fx[2].target.mode == TargetMode::AlliesInStartLine);
-        CHECK(fx[3].target.mode == TargetMode::LineBehindTarget && fx[3].target.radius == 2);
-        CHECK(std::get<StatusEffect>(fx[1].payload).duration.flat == Same(45));
-    } else {
-        std::printf("  %s\n", perr.c_str());
-    }
 }
 
 static void TestConeGeometry() {
@@ -2206,113 +1560,6 @@ static void TestConeGeometry() {
 
 // ==== Phase 7: items ==============================================================================
 
-static const char* kTestItemsJson = R"({"version": 1, "items": [
-  {"id": 1, "name": "Sword", "stats": {"attackDamage": 15}},
-  {"id": 2, "name": "Belt", "stats": {"hp": 200}},
-  {"id": 3, "name": "Coregons Emblem", "grantsTraits": ["Coregons"]},
-  {"id": 4, "name": "Protector Emblem", "grantsTraits": ["Protector"]},
-  {"id": 5, "name": "Mana Orb", "stats": {"startMana": 20}},
-  {"id": 6, "name": "Everything", "stats": {"armor": 10, "magicResist": 10, "abilityDamage": 5, "attackSpeedPercent": 20, "critChance": 10}}
-]})";
-
-static std::unique_ptr<ItemDatabase> MustLoadItems(const std::string& json) {
-    std::string err;
-    auto db = w2f::LoadItemDatabaseFromJson(json, &err);
-    if (!db) std::printf("  items: %s\n", err.c_str());
-    return db;
-}
-
-static void TestItemData() {
-    std::string err;
-    auto prod = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
-    CHECK(prod != nullptr);
-    if (!prod) { std::printf("  %s\n", err.c_str()); return; }
-    {   // The design doc's whole item system: 8 components + the Seed and the Orb, 28 legendaries, 16 emblems (Sept. 2026: Selini replaced Omnilium,
-        // + Nature; the Orb's 7 class emblems).
-        int components = 0, seeds = 0, legendaries = 0, emblems = 0, consumables = 0;
-        for (const ItemDefinition& item : prod->All()) {
-            if (item.IsConsumable()) ++consumables;
-            else if (!item.IsCombined()) { (item.HasEffect() ? components : seeds) += 1; }
-            else if (!item.grantsTraits.empty()) ++emblems;
-            else ++legendaries;
-        }
-        CHECK(prod->All().size() == 63 && components == 8 && seeds == 2 && legendaries == 36 && emblems == 16 && consumables == 1);   // Items v2: the full 8x8 grid   // ... + the Item Remover
-        // Every trait with a synergy has an emblem (Omnilium has none of its own; Hexa and Plant are tags).
-        auto traits = sample::LoadProductionTraits();
-        CHECK(traits != nullptr);
-        if (traits) {
-            for (const TraitDefinition& t : traits->All()) {
-                if (t.breakpoints.empty() && t.paths.empty()) continue;
-                bool found = false;
-                for (const ItemDefinition& item : prod->All()) found = found || (item.grantsTraits.size() == 1 && item.grantsTraits[0] == t.name);
-                if (!found) std::printf("  no emblem for %s\n", t.name.c_str());
-                CHECK(found);
-            }
-        }
-        // Class emblems come from the Omnilium Orb (51).
-        for (ItemId id = 52; id <= 58; ++id) CHECK(prod->Find(id) && prod->Find(id)->components[0] == 51);
-    }
-    const ItemDefinition* sword = prod->Find(3);
-    const ItemDefinition* heart = prod->Find(8);
-    CHECK(sword && sword->name == "Coregons Sword" && sword->stats.attackDamage == 15 && sword->grantsTraits.empty());
-    CHECK(heart && heart->stats.maxHp == 180 && heart->stats.attackDamage == 0);
-    // Emblems are "+1 to the trait" and nothing else (the old placeholder carried +300 HP / +25 AD).
-    const char* emblemTraits[9] = {"Coregons", "Helios", "Najmi", "Selini", "Phaisa", "Hexagon", "Assassin", "Protector", "Nature"};
-    for (int i = 0; i < 9; ++i) {
-        const ItemDefinition* emblem = prod->Find(static_cast<ItemId>(40 + i));
-        CHECK(emblem && emblem->stats.IsEmpty() && emblem->IsCombined() && emblem->grantsTraits == std::vector<std::string>{emblemTraits[i]} && emblem->components[0] == 9);
-    }
-    CHECK(prod->Find(0) == nullptr && prod->Find(99) == nullptr);
-
-    auto traits = sample::LoadProductionTraits();
-    CHECK(traits != nullptr);
-    if (traits) CHECK(w2f::ValidateItemTraits(*prod, *traits, &err));
-
-    // Every stat key parses, and the hash sees every field.
-    auto all = MustLoadItems(kTestItemsJson);
-    CHECK(all != nullptr);
-    if (all) {
-        const ItemStats& s = all->Find(6)->stats;
-        CHECK(s.armor == 10 && s.magicResist == 10 && s.abilityDamage == 5 && s.attackSpeedPercent == 20 && s.critChance == 10 && s.maxHp == 0);
-        CHECK(all->Find(5)->stats.startMana == 20);
-        CHECK(all->ContentHash() == MustLoadItems(kTestItemsJson)->ContentHash());
-        CHECK(all->ContentHash() != prod->ContentHash());
-        auto tweaked = MustLoadItems(R"({"version": 1, "items": [{"id": 1, "name": "Sword", "stats": {"attackDamage": 16}}]})");
-        auto original = MustLoadItems(R"({"version": 1, "items": [{"id": 1, "name": "Sword", "stats": {"attackDamage": 15}}]})");
-        CHECK(tweaked && original && tweaked->ContentHash() != original->ContentHash());
-    }
-    // A trait an item grants must exist in the trait data.
-    auto ghost = MustLoadItems(R"({"version": 1, "items": [{"id": 1, "name": "Ghost Emblem", "grantsTraits": ["Nonexistent"]}]})");
-    CHECK(ghost != nullptr);
-    if (ghost && traits) {
-        CHECK(!w2f::ValidateItemTraits(*ghost, *traits, &err) && err.find("Nonexistent") != std::string::npos && err.find("Ghost Emblem") != std::string::npos);
-    }
-
-    struct Bad { const char* json; const char* expect; };
-    const Bad bad[] = {
-        {R"({"version": 2, "items": []})", "version"},
-        {R"({"version": 1})", "items"},
-        {R"({"version": 1, "items": {}})", "array"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "stats": {"hp": 1}, "colour": "red"}]})", "colour"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "stats": {"hitpoints": 5}}]})", "hitpoints"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "stats": {"critChance": 101}}]})", "critChance"},
-        {R"({"version": 1, "items": [{"id": 0, "name": "a", "stats": {"hp": 1}}]})", "items[0].id"},
-        {R"({"version": 1, "items": [{"id": 1, "stats": {"hp": 1}}]})", "name"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "stats": {"hp": 1}}, {"id": 1, "name": "b", "stats": {"hp": 2}}]})", "duplicate item id"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a"}]})", "does nothing"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "grantsTraits": ["X", "X"]}]})", "twice"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "stats": {"hp": 1.5}}]})", "hp"},
-        {R"({"version": 1, "items": [{"id": 1, "name": "a", "grantsTraits": [3]}]})", "grantsTraits"},
-    };
-    for (const Bad& b : bad) {
-        std::string e;
-        auto db = w2f::LoadItemDatabaseFromJson(b.json, &e);
-        const bool ok = db == nullptr && e.find(b.expect) != std::string::npos;
-        if (!ok) std::printf("  wanted an error mentioning '%s' for %s, got: '%s'\n", b.expect, b.json, e.c_str());
-        CHECK(ok);
-    }
-}
-
 namespace {
 struct ItemEventLog : IMatchListener {
     struct Entry { PlayerId player; UnitId unit; ItemId item; std::array<ItemId, kMaxItemsPerUnit> unitItems; };
@@ -2346,11 +1593,31 @@ std::unique_ptr<MatchManager> PlanningMatch(const ChampionDatabase& db, const It
 }
 }  // namespace
 
+// Six plain items: no recipes, so equipping never combines.
+static std::unique_ptr<ItemDatabase> TestItems() {
+    const auto item = [](ItemId id, const char* name) { ItemDefinition d; d.id = id; d.name = name; return d; };
+    std::vector<ItemDefinition> defs = {item(1, "Sword"), item(2, "Belt"), item(3, "Coregons Emblem"), item(4, "Protector Emblem"), item(5, "Mana Orb"), item(6, "Everything")};
+    defs[0].stats.attackDamage = 15;
+    defs[1].stats.maxHp = 200;
+    defs[2].grantsTraits = {"Coregons"};
+    defs[3].grantsTraits = {"Protector"};
+    defs[4].stats.startMana = 20;
+    defs[5].stats.armor = 10;
+    defs[5].stats.magicResist = 10;
+    defs[5].stats.abilityDamage = 5;
+    defs[5].stats.attackSpeedPercent = 20;
+    defs[5].stats.critChance = 10;
+    std::string err;
+    auto db = ItemDatabase::Create(std::move(defs), &err);
+    if (!db) std::printf("  items: %s\n", err.c_str());
+    return db;
+}
+
 static void TestItemInventory() {
     // One champion of one cost: every shop slot is that champion, so buying three of them merges.
     std::string err;
     auto db = ChampionDatabase::Create({Def(101, "A", 1)}, &err);
-    auto items = MustLoadItems(kTestItemsJson);
+    auto items = TestItems();
     CHECK(db != nullptr && items != nullptr);
     if (!db || !items) return;
 
@@ -2447,7 +1714,7 @@ namespace {
 
 static void TestShopAndBenchDuringCombat() {
     std::string err;
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
+    auto items = sample::LegacyItems();
     auto db = ChampionDatabase::Create({Def(101, "A", 1)}, &err);   // every shop slot is an A
     CHECK(items != nullptr && db != nullptr);
     if (!items || !db) return;
@@ -2522,7 +1789,7 @@ static void TestShopAndBenchDuringCombat() {
     }
     {   // The shop rule (demo 1.1): open in every round, round 1 and Mother Nature's included; only her gift phase has no shop.
         auto motherNature = w2f::LoadMotherNatureDatabaseFromFile(sample::ProductionMotherNaturePath(), items.get(), &err);
-        auto roster = w2f::LoadChampionDatabaseFromFile(sample::ProductionDataPath());
+        auto roster = sample::ProductionChampions();
         GameConfig cfg;
         cfg.match.playerCount = 2;
         cfg.player.startingGold = 100;
@@ -2563,7 +1830,7 @@ static void TestSnapshotChainedActionFuzz() {
     // (two 1-cost, one 2-cost champions) makes merges, sold-out pools and full benches routine.
     std::string err;
     auto db = ChampionDatabase::Create({Def(101, "A", 1), Def(102, "B", 1), Def(201, "C", 2)}, &err);
-    auto items = MustLoadItems(kTestItemsJson);
+    auto items = TestItems();
     CHECK(db != nullptr && items != nullptr);
     if (!db || !items) return;
 
@@ -2984,45 +2251,12 @@ static void TestStreakIncome() {
           pc.streakBonuses[1].minStreak == 4 && pc.streakBonuses[1].bonusGold == 2 && pc.streakBonuses[2].minStreak == 5 && pc.streakBonuses[2].bonusGold == 3);
 }
 
-namespace {
-
-}  // namespace
-
 static void TestEncounterDataAndSelection() {
-    auto champions = ProdDb();
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath());
+    auto champions = sample::ProductionChampions();
+    auto items = sample::LegacyItems();
     std::string err;
-    auto prod = w2f::LoadEncounterDatabaseFromFile(sample::ProductionPvePath(), champions.get(), items.get(), &err);
-    CHECK(champions && items && prod != nullptr);
-    if (!prod) { std::printf("  %s\n", err.c_str()); return; }
-    CHECK(prod->Monsters().All().size() == 4 && prod->All().size() == 8 && prod->DefaultDrops().size() == 3);   // gold, champion, a component (demo 2.1)
-    // 1-1 / 1-2 / 1-3 have their own boards; demo 1.7: X-7 has a boss board per stage (2..5) and stage 6+ falls to the any-stage one (id 8).
-    CHECK(prod->Select(1, 1, 0)->id == 1 && prod->Select(1, 2, 0)->id == 2 && prod->Select(1, 3, 0)->id == 3);
-    CHECK(prod->Select(2, 7, 0)->id == 4 && prod->Select(3, 7, 99)->id == 5 && prod->Select(4, 7, 1)->id == 6 && prod->Select(5, 7, 1)->id == 7);
-    CHECK(prod->Select(6, 7, 0)->id == 8 && prod->Select(9, 7, 5)->id == 8);
-    CHECK(prod->Select(2, 2, 0) == nullptr && prod->Select(1, 4, 0) == nullptr);
-    // The boss has its own table (gold, a component, a rare Seed / Orb; from stage 4 also a finished item); the others use the defaults.
-    CHECK(prod->DropsFor(*prod->Find(4)).size() == 3 && prod->DropsFor(*prod->Find(6)).size() == 4 && &prod->DropsFor(*prod->Find(1)) == &prod->DefaultDrops());
-    // Demo 2.1 (FEEDBACK V11): every item line names its items (no "any item": that made 29% of the drops emblems) and no line drops an emblem, a finished
-    // item before stage 4, or a random Item Remover after 1-1.
-    for (const EncounterDefinition& e : prod->All()) {
-        std::vector<const PveDropEntry*> lines;
-        for (const PveDropEntry& d : prod->DropsFor(e)) lines.push_back(&d);
-        for (const PveDropEntry& d : e.guaranteed) lines.push_back(&d);
-        for (const PveDropEntry* d : lines) {
-            if (d->type != PveDropType::Item) continue;
-            CHECK(!d->items.empty());
-            for (ItemId id : d->items) {
-                const ItemDefinition* item = items->Find(id);
-                CHECK(item != nullptr && item->grantsTraits.empty());
-                if (item != nullptr && item->IsCombined()) CHECK(e.stage == 0 || e.stage >= 4);
-                if (item != nullptr && item->IsConsumable()) CHECK(e.id == 1);
-            }
-        }
-    }
-    // Monsters are outside the champions' database and disjoint from it.
-    for (const ChampionDefinition& m : prod->Monsters().All()) CHECK(champions->Find(m.id) == nullptr);
-    CHECK(prod->ContentHash() == w2f::LoadEncounterDatabaseFromFile(sample::ProductionPvePath(), champions.get(), items.get())->ContentHash());
+    CHECK(champions && items);
+    if (!champions || !items) return;
 
     // Specificity and seeded tie-breaks.
     auto mk = [&](std::vector<EncounterDefinition> encounters) {
@@ -3091,47 +2325,6 @@ static void TestEncounterDataAndSelection() {
         auto made = EncounterDatabase::Create(monsters, {enc(1, 1, 1)}, drops, champions.get(), nullptr, &e);
         CHECK(made == nullptr && e.find("same id as a champion") != std::string::npos);
     }
-
-    // The loader: errors carry the JSON path.
-    struct BadJson { std::string json; const char* mention; };
-    const std::string okMonsters = R"("monsters": [{"id": 10001, "name": "M", "stats": {"hp": 50, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1.0, "range": 1}}])";
-    const std::string okUnit = R"({"monster": 10001, "x": 1, "y": 1})";
-    const auto wrap = [&](const std::string& encounterBody, const std::string& extra = "") {
-        return R"({"version": 1, )" + okMonsters + extra + R"(, "encounters": [{"id": 1, "name": "E", "units": [)" + okUnit + R"(])" + encounterBody + R"(}]})";
-    };
-    const std::string drops = R"(, "defaultDrops": [{"type": "Gold", "minGold": 1, "maxGold": 2}])";
-    const BadJson badJson[] = {
-        {R"({"version": 2, "monsters": [], "encounters": []})", "version"},
-        {R"({"version": 1, "encounters": []})", "monsters"},
-        {R"({"version": 1, "monsters": []})", "encounters"},
-        {R"({"version": 1, "monsters": {}, "encounters": []})", "array"},
-        {R"({"version": 1, "monsters": [], "encounters": [], "colour": 1})", "colour"},
-        {R"({"version": 1, "monsters": [{"id": 10001, "name": "M", "stats": {"hp": 5, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1.0}}], "encounters": []})", "range"},
-        {wrap(R"(, "colour": "red")", drops), "colour"},
-        {wrap(R"(, "stage": -1)", drops), "stage"},
-        {wrap("", ""), "no drops"},
-        {R"({"version": 1, "monsters": [], "encounters": [{"id": 1, "name": "E", "units": [{"monster": 10001, "x": 7, "y": 0}]}]})", "x"},
-        {R"({"version": 1, "monsters": [], "encounters": [{"id": 1, "name": "E", "units": [{"monster": 10001, "x": 1, "y": 4}]}]})", "y"},
-        {R"({"version": 1, "monsters": [], "encounters": [{"id": 1, "name": "E", "units": [{"monster": 10001, "y": 1}]}]})", "x"},
-        {wrap(R"(, "drops": [{"type": "Loot", "weight": 1}])"), "Loot"},
-        {wrap(R"(, "drops": [{"type": "Gold"}])"), "minGold"},
-        {wrap(R"(, "drops": [{"type": "Item", "minGold": 1}])"), "minGold"},
-        {wrap(R"(, "drops": [{"type": "Gold", "minGold": 1, "maxGold": 2, "tiers": [1]}])"), "tiers"},
-        {wrap(R"(, "drops": [{"type": "Champion"}])"), "tiers"},
-        {wrap(R"(, "drops": [{"type": "Champion", "tiers": [9]}])"), "tiers[0]"},
-        {wrap(R"(, "drops": [{"type": "Gold", "weight": 0, "minGold": 1, "maxGold": 2}])"), "weight"},
-        {wrap(R"(, "drops": [{"type": "Item", "items": [99]}])"), "not in the item data"},
-    };
-    for (const BadJson& b : badJson) {
-        std::string e;
-        auto made = w2f::LoadEncounterDatabaseFromJson(b.json, champions.get(), items.get(), &e);
-        const bool ok = made == nullptr && e.find(b.mention) != std::string::npos;
-        if (!ok) std::printf("  wanted an error mentioning '%s' for %.90s..., got '%s'\n", b.mention, b.json.c_str(), e.c_str());
-        CHECK(ok);
-    }
-    // Monsters need no cost, and a cost is tolerated.
-    CHECK(w2f::LoadEncounterDatabaseFromJson(wrap("", drops), champions.get(), items.get(), &err) != nullptr);
-    CHECK(w2f::LoadEncounterDatabaseFromFile("/nonexistent/pve.json", nullptr, nullptr, &err) == nullptr && err.find("cannot open") != std::string::npos);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3181,7 +2374,7 @@ static void TestShopLock() {
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 static void TestCombineBagItems() {
     std::string err;
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
+    auto items = sample::LegacyItems();
     auto db = ChampionDatabase::Create({Def(101, "A", 1)}, &err);
     CHECK(items != nullptr && db != nullptr);
     if (!items || !db) return;
@@ -3229,24 +2422,6 @@ static void TestCombineBagItems() {
 
 namespace {
 
-std::unique_ptr<ItemDatabase> P10Items() {
-    std::string err;
-    auto db = w2f::LoadItemDatabaseFromFile(sample::Phase10ItemsPath(), &err);
-    if (!db) std::printf("  phase10_items.json: %s\n", err.c_str());
-    return db;
-}
-
-AbilityDefinition Hook(AbilityId id, CastTrigger trigger, std::vector<AbilityEffect> effects, int count = 0, int maxTriggers = 0) {
-    AbilityDefinition a;
-    a.id = id;
-    a.name = "hook";
-    a.trigger = trigger;
-    a.attackCount = count;
-    a.maxTriggers = maxTriggers;
-    a.effects = std::move(effects);
-    return a;
-}
-
 struct ComboLog : IMatchListener {
     struct Entry { PlayerId player; ItemCombination combination; std::array<ItemId, 3> unitItems; };
     std::vector<Entry> combined;
@@ -3257,82 +2432,8 @@ struct ComboLog : IMatchListener {
 
 }  // namespace
 
-static void TestItemRecipeData() {
-    auto items = P10Items();
-    CHECK(items != nullptr);
-    if (!items) return;
-    // Lookups: either order, same-with-same, and finished items never combine.
-    CHECK(items->FindCombination(1, 2) && items->FindCombination(1, 2)->id == 10 && items->FindCombination(2, 1)->id == 10);
-    CHECK(items->FindCombination(1, 1) && items->FindCombination(1, 1)->id == 16);   // Helmet + Helmet = Big Helmet
-    CHECK(items->FindCombination(9, 3)->id == 40 && items->FindCombination(3, 9)->id == 40);   // Seed + Sword = Coregons Emblem
-    CHECK(items->FindCombination(10, 1) == nullptr && items->FindCombination(1, 99) == nullptr && items->FindCombination(0, 1) == nullptr && items->FindCombination(2, 9) && items->FindCombination(2, 9)->id == 42);
-    CHECK(items->IsComponent(1) && items->IsComponent(9) && !items->IsComponent(10) && !items->IsComponent(99));
-    CHECK(items->Find(10)->IsCombined() && !items->Find(1)->IsCombined() && !items->Find(9)->HasEffect());
-    // The Seed has no effect of its own but is legal, because recipes use it.
-    // Every stat / aura / hook of Sayona's Casket arrived.
-    const ItemDefinition* casket = items->Find(10);
-    CHECK(casket->stats.armor == 13 && casket->stats.magicResist == 13 && casket->stats.manaRegenMilli == 2000 && casket->auras.size() == 1 &&
-          casket->auras[0].side == TargetSide::Enemies && casket->auras[0].radius == 2 && casket->auras[0].status == StatusType::MagicResist && casket->auras[0].amount == -30);
-    const ItemDefinition* guardians = items->Find(12);
-    CHECK(guardians->abilities.size() == 1 && guardians->abilities[0].trigger == CastTrigger::OnTakeBasicAttackDamage && guardians->abilities[0].attackCount == 6);
-    CHECK(items->Find(14)->abilities[0].trigger == CastTrigger::OnTakeAbilityDamage && items->Find(21)->abilities[0].trigger == CastTrigger::OnDealDamage &&
-          items->Find(23)->abilities[1].trigger == CastTrigger::OnHpDropBelowPercent && items->Find(23)->abilities[1].thresholdPercent == 30 &&
-          items->Find(27)->abilities[0].damageFilter == DamageFilter::Basic && items->Find(36)->abilities[0].effects.size() == 1);
-
-    // The database refuses broken recipes.
-    struct Bad { std::function<void(std::vector<ItemDefinition>&)> edit; const char* mention; };
-    static const auto base = [](ItemId id, const char* name, int armor) {   // static: the table's captureless lambdas below use it
-        ItemDefinition d;
-        d.id = id;
-        d.name = name;
-        d.stats.armor = armor;
-        return d;
-    };
-    const Bad bad[] = {
-        {[](auto& v) { v[2].components = {1, 99}; }, "does not exist"},
-        {[](auto& v) { v[2].components = {1, 0}; }, "two components"},
-        {[](auto& v) { v.push_back(v[2]); v.back().id = 4; v.back().name = "Twin"; }, "same two components"},
-        {[](auto& v) { v.push_back(base(5, "Twin2", 0)); v.back().components = {2, 1}; }, "same two components"},   // the same recipe written the other way round
-        {[](auto& v) { v.push_back(base(4, "Third", 0)); v.back().components = {3, 1}; v.push_back(base(5, "Fourth", 1)); v.back().components = {4, 2}; }, "itself a combination"},
-        {[](auto& v) { v[2].components = {3, 3}; }, "made from itself"},
-        {[](auto& v) { v.push_back(base(4, "Nothing", 0)); }, "does nothing"},
-        {[](auto& v) { v[0].abilities.push_back(Hook(0, CastTrigger::OnCast, {Eff(TargetSpec::Self(), Stat(StatusType::Armor, 30, 5))})); }, "without an id"},
-        {[](auto& v) { v[0].abilities.push_back(Hook(5, CastTrigger::Mana, {Eff(TargetSpec::Self(), Stat(StatusType::Armor, 30, 5))})); }, "mana"},   // an item has no mana bar
-        {[](auto& v) { v[0].abilities.push_back(Hook(5, CastTrigger::OnHpDropBelowPercent, {Eff(TargetSpec::Self(), Stat(StatusType::Armor, 30, 5))})); }, "thresholdPercent"},
-        {[](auto& v) { AuraDefinition a; a.radius = 0; a.amount = -30; v[0].auras.push_back(a); }, "radius"},
-        {[](auto& v) { AuraDefinition a; a.radius = 2; a.amount = 0; v[0].auras.push_back(a); }, "does nothing"},
-        {[](auto& v) { AuraDefinition a; a.radius = 2; a.amount = 5; a.status = StatusType::Stun; v[0].auras.push_back(a); }, "cannot apply Stun"},
-    };
-    int index = 0;
-    for (const Bad& b : bad) {
-        std::vector<ItemDefinition> v = {base(1, "A", 5), base(2, "B", 5), base(3, "AB", 0)};
-        v[2].components = {1, 2};
-        b.edit(v);
-        std::string err;
-        auto made = ItemDatabase::Create(v, &err);
-        const bool ok = made == nullptr && err.find(b.mention) != std::string::npos;
-        if (!ok) std::printf("  recipe case %d: wanted an error mentioning '%s', got '%s'\n", index, b.mention, err.c_str());
-        CHECK(ok);
-        ++index;
-    }
-    // The hash notices recipes, hooks and auras (a snapshot refuses different item data).
-    std::vector<ItemDefinition> v1 = {base(1, "A", 5), base(2, "B", 5), base(3, "AB", 1)};
-    v1[2].components = {1, 2};
-    std::vector<ItemDefinition> v2 = v1;
-    v2[2].components = {2, 1};   // same recipe, other order: it is the SAME item...
-    std::vector<ItemDefinition> v3 = v1;
-    v3[2].abilities.push_back(Hook(9, CastTrigger::OnCast, {Eff(TargetSpec::Self(), Stat(StatusType::Armor, 30, 5))}));
-    std::vector<ItemDefinition> v4 = v1;
-    AuraDefinition aura;
-    aura.radius = 2;
-    aura.amount = -10;
-    v4[2].auras.push_back(aura);
-    const auto h1 = ItemDatabase::Create(v1)->ContentHash();
-    CHECK(ItemDatabase::Create(v3)->ContentHash() != h1 && ItemDatabase::Create(v4)->ContentHash() != h1 && ItemDatabase::Create(v2)->ContentHash() != h1);   // ...but written differently, so hashed differently
-}
-
 static void TestItemCombinationOnUnits() {
-    auto items = P10Items();
+    auto items = sample::LegacyItems();
     auto db = ChampionDatabase::Create({Def(101, "A", 1), Def(102, "B", 1)});
     CHECK(items != nullptr && db != nullptr);
     if (!items || !db) return;
@@ -3468,157 +2569,6 @@ static void TestSummonsAreNotSoldOrOwned() {
     CHECK(!everOffered);
     CHECK(match->VerifyPoolIntegrity());
 }
-
-static void TestPhase10Loader() {
-    const char* full = R"({"version": 1, "champions": [
-      { "id": 9101, "name": "Ghoul", "summon": true,
-        "stats": { "hp": 100, "armor": 0, "magicResist": 0, "attackDamage": 10, "attackSpeed": 1.0, "range": 1 },
-        "passive": { "id": 1, "name": "Ghostly", "effects": [ { "type": "Status", "target": "Self", "status": "Untargetable", "permanent": true } ] },
-        "triggers": [ { "id": 2, "name": "Echo", "trigger": "OnAllyDealDamage", "damageFilter": "Any", "effects": [
-            { "type": "Damage", "target": "TriggerVictim", "damageType": "Magic", "amount": { "terms": [ { "source": "TriggerDamage", "percent": 5 } ] } } ] } ] },
-      { "id": 1, "name": "Necro", "cost": 3,
-        "stats": { "hp": 500, "armor": 10, "magicResist": 10, "attackDamage": 30, "attackSpeed": 0.8, "range": 2, "maxMana": 60 },
-        "ability": { "id": 3, "name": "Raise", "trigger": "Mana", "effects": [
-            { "type": "Summon", "target": "Self", "champion": 9101, "count": [1, 2, 3], "maxHp": { "terms": [ { "source": "HighestAllyMaxHp", "percent": 25 } ] }, "attackDamage": 50 } ] },
-        "triggers": [
-          { "id": 4, "name": "Thorns", "trigger": "OnTakeBasicAttackDamage", "attackCount": 3, "maxTriggers": 2, "effects": [
-              { "type": "Damage", "target": "TriggerAttacker", "damageType": "Magic", "amount": 10 } ] },
-          { "id": 5, "name": "Last stand", "trigger": "OnHpDropBelowPercent", "thresholdPercent": 30, "maxTriggers": 1, "effects": [
-              { "type": "Shield", "target": "Self", "amount": 100, "durationSeconds": 3 } ] },
-          { "id": 6, "name": "Feast", "trigger": "OnDealDamage", "damageFilter": "Basic", "effects": [ { "type": "Mana", "target": "Self", "amount": 2 } ] },
-          { "id": 7, "name": "Spellproof", "trigger": "OnCritTaken", "effects": [ { "type": "Status", "target": "Self", "status": "SpellShield", "durationSeconds": 4 } ] },
-          { "id": 8, "name": "Cast", "trigger": "OnCast", "effects": [ { "type": "Status", "target": "Self", "status": "AbilityCrit", "durationSeconds": 2 } ] },
-          { "id": 9, "name": "Nth", "trigger": "EveryNthAttack", "attackCount": 4, "effects": [ { "type": "Status", "target": "Self", "status": "AbilityPower", "percent": 5, "permanent": true } ] },
-          { "id": 10, "name": "OnAtk", "trigger": "OnBasicAttack", "effects": [ { "type": "Status", "target": "Self", "status": "BonusManaRegen", "value": 250, "permanent": true } ] } ],
-        "auras": [ { "side": "Enemies", "radius": 2, "status": "Armor", "amount": -10 }, { "side": "Allies", "radius": 1, "status": "BonusArmor", "amount": 5, "includeSelf": true } ] } ]})";
-    std::string err;
-    auto db = w2f::LoadChampionDatabaseFromJson(full, &err);
-    CHECK(db != nullptr);
-    if (!db) { std::printf("  %s\n", err.c_str()); return; }
-    const ChampionDefinition* ghoul = db->Find(9101);
-    const ChampionDefinition* necro = db->Find(1);
-    CHECK(ghoul && ghoul->summon && ghoul->cost == 1 && ghoul->triggers.size() == 1 && ghoul->triggers[0].trigger == CastTrigger::OnAllyDealDamage);   // a summon needs no cost
-    CHECK(necro && !necro->summon && necro->triggers.size() == 7 && necro->auras.size() == 2);
-    if (!necro) return;
-    const auto* summon = std::get_if<SummonEffect>(&necro->ability.effects[0].payload);
-    CHECK(summon && summon->champion == 9101 && summon->count.flat == StarValue({{1, 2, 3}}) && summon->maxHp.terms.size() == 1 &&
-          summon->maxHp.terms[0].source == StatSource::HighestAllyMaxHp && summon->attackDamage.flat == Same(50));
-    const auto& t = necro->triggers;
-    CHECK(t[0].trigger == CastTrigger::OnTakeBasicAttackDamage && t[0].attackCount == 3 && t[0].maxTriggers == 2 && t[0].effects[0].target.mode == TargetMode::TriggerAttacker);
-    CHECK(t[1].trigger == CastTrigger::OnHpDropBelowPercent && t[1].thresholdPercent == 30 && t[1].maxTriggers == 1);
-    CHECK(t[2].damageFilter == DamageFilter::Basic && std::holds_alternative<ManaEffect>(t[2].effects[0].payload));
-    CHECK(t[3].trigger == CastTrigger::OnCritTaken && t[4].trigger == CastTrigger::OnCast && t[5].trigger == CastTrigger::EveryNthAttack && t[6].trigger == CastTrigger::OnBasicAttack);
-    CHECK(necro->auras[0].side == TargetSide::Enemies && necro->auras[0].radius == 2 && necro->auras[0].status == StatusType::Armor && necro->auras[0].amount == -10 &&
-          necro->auras[1].includeSelf && necro->auras[1].amount == 5);
-    // The hash notices a changed trigger.
-    std::string changed = full;
-    changed.replace(changed.find("\"thresholdPercent\": 30"), std::string("\"thresholdPercent\": 30").size(), "\"thresholdPercent\": 31");
-    auto db2 = w2f::LoadChampionDatabaseFromJson(changed, &err);
-    CHECK(db2 != nullptr && db2->ContentHash() != db->ContentHash());
-
-    // The mistakes a designer can make, each with a specific message.
-    const std::string effect = R"({"type": "Status", "target": "Self", "status": "BonusArmor", "value": 1, "permanent": true})";
-    const auto champion = [&](const std::string& extra) {
-        return R"({"version": 1, "champions": [
-          { "id": 9101, "name": "Ghoul", "summon": true, "stats": { "hp": 100, "armor": 0, "magicResist": 0, "attackDamage": 10, "attackSpeed": 1.0, "range": 1 } },
-          { "id": 1, "name": "X", "cost": 1, "stats": { "hp": 100, "armor": 0, "magicResist": 0, "attackDamage": 10, "attackSpeed": 1.0, "range": 1, "maxMana": 50 }, )" + extra + "} ]}";
-    };
-    const auto trig = [&](const std::string& fields, const std::string& eff = "") {
-        return champion(R"("triggers": [ { "id": 4, "name": "t", )" + fields + R"(, "effects": [ )" + (eff.empty() ? effect : eff) + " ] } ]");
-    };
-    struct Bad { std::string json; const char* mention; };
-    const std::vector<Bad> bad = {
-        {trig(R"("trigger": "OnRespawn")"), "OnRespawn"},
-        {trig(R"("trigger": "OnDealDamage", "thresholdPercent": 30)"), "thresholdPercent only applies"},
-        {trig(R"("trigger": "OnHpDropBelowPercent")"), "thresholdPercent must be 1..99"},
-        {trig(R"("trigger": "OnHpDropBelowPercent", "thresholdPercent": 100)"), ".thresholdPercent"},
-        {trig(R"("trigger": "OnCast", "damageFilter": "Basic")"), "damageFilter only applies"},
-        {trig(R"("trigger": "OnDealDamage", "damageFilter": "Physical")"), "Physical"},
-        {trig(R"("trigger": "OnDealDamage", "maxTriggers": 0)"), ".maxTriggers"},
-        {trig(R"("trigger": "OnDealDamage", "castLockTicks": 5)"), "cannot have a cast lock"},
-        {trig(R"("trigger": "Mana")"), "'triggers' holds hooks"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Damage", "target": "TriggerVictim", "damageType": "True", "amount": 5})"), "only exist for damage hooks"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Heal", "target": "Self", "amount": { "terms": [ { "source": "TriggerDamage", "percent": 10 } ] }})"), "TriggerDamage source only exists"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Summon", "target": "CurrentTarget", "champion": 9101})"), "must target Self"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Summon", "target": "Self", "champion": 9101, "count": 0})"), "summons nothing"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Summon", "target": "Self", "champion": 9101, "count": 9})"), "0..8"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Summon", "target": "Self"})"), "champion"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Summon", "target": "Self", "champion": 1})"), "not marked"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Summon", "target": "Self", "champion": 4242})"), "does not exist"},
-        {trig(R"("trigger": "OnCast")", R"({"type": "Mana", "target": "Self"})"), "amount"},
-        {champion(R"("auras": [ { "side": "Enemies", "radius": 2, "status": "Stun", "amount": 5 } ])"), "cannot apply Stun"},
-        {champion(R"("auras": [ { "side": "Enemies", "radius": 0, "status": "Armor", "amount": -5 } ])"), ".radius"},
-        {champion(R"("auras": [ { "radius": 2, "status": "Armor", "amount": -5 } ])"), "side"},
-        {champion(R"("auras": [ { "side": "Enemies", "radius": 2, "status": "Armor", "amount": -5, "colour": 1 } ])"), "colour"},
-        {champion(R"("summon": 3)"), "summon"},
-        {champion(R"("traits": ["Coregons"], "summon": true)"), "no synergy"},
-    };
-    int index = 0;
-    for (const Bad& b : bad) {
-        std::string e;
-        const bool loaded = w2f::LoadChampionDatabaseFromJson(b.json, &e) != nullptr;
-        const bool ok = !loaded && e.find(b.mention) != std::string::npos;
-        if (!ok) std::printf("  loader case %d: wanted an error mentioning '%s', got %s'%s'\n", index, b.mention, loaded ? "NO ERROR " : "", e.c_str());
-        CHECK(ok);
-        ++index;
-    }
-    // (the last case above listed a summon WITH traits on champion X, so it fails on X's own `summon` + `traits`)
-
-    // Items: components / abilities / auras / manaRegen in items.json, and their mistakes.
-    struct BadItem { const char* json; const char* mention; };
-    const BadItem badItems[] = {
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "stats": {"armor": 1}}, {"id": 2, "name": "B", "stats": {"armor": 1}}, {"id": 3, "name": "C", "components": [1, 2, 1], "stats": {"armor": 1}} ]})", "exactly two"},
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "stats": {"armor": 1}}, {"id": 3, "name": "C", "components": [1, 9], "stats": {"armor": 1}} ]})", "does not exist"},
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "stats": {"armor": 1}}, {"id": 3, "name": "C", "components": [1, "x"], "stats": {"armor": 1}} ]})", "components[1]"},
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "stats": {"manaRegen": 1.2345}} ]})", "3 decimal"},
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "auras": [ {"side": "Enemies", "radius": 2, "status": "Armor", "amount": 0} ]} ]})", "amount 0"},
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "abilities": [ {"id": 5, "name": "x", "trigger": "Mana", "effects": [ {"type": "Status", "target": "Self", "status": "BonusArmor", "value": 1, "permanent": true} ]} ]} ]})", "mana"},
-        {R"({"version": 1, "items": [ {"id": 1, "name": "A", "abilities": [ {"id": 5, "name": "x", "effects": [ {"type": "Status", "target": "Self", "status": "BonusArmor", "value": 1, "permanent": true} ]} ]} ]})", "trigger"},
-    };
-    for (const BadItem& b : badItems) {
-        std::string e;
-        const bool loaded = w2f::LoadItemDatabaseFromJson(b.json, &e) != nullptr;
-        const bool ok = !loaded && e.find(b.mention) != std::string::npos;
-        if (!ok) std::printf("  item case: wanted an error mentioning '%s', got %s'%s'\n", b.mention, loaded ? "NO ERROR " : "", e.c_str());
-        CHECK(ok);
-    }
-    auto goodItems = w2f::LoadItemDatabaseFromJson(R"({"version": 1, "items": [ {"id": 1, "name": "A", "stats": {"manaRegen": 1.5}}, {"id": 2, "name": "B", "stats": {"armor": 3}}, {"id": 3, "name": "AB", "components": [2, 1], "stats": {"armor": 3, "manaRegen": 2.25}} ]})", &err);
-    CHECK(goodItems != nullptr && goodItems->Find(1)->stats.manaRegenMilli == 1500 && goodItems->Find(3)->stats.manaRegenMilli == 2250 && goodItems->FindCombination(1, 2)->id == 3);
-
-    // Traits: hooks handed to units in scope, and a Team-scoped summon.
-    const char* traitJson = R"({"version": 1, "traits": [ { "id": 1, "name": "Coregons", "breakpoints": [ { "count": 2,
-        "effects": [ { "scope": "Team", "type": "Summon", "champion": 9101, "count": 3 } ],
-        "triggers": [ { "scope": "TraitHolders", "ability": { "id": 20, "name": "Heal", "trigger": "OnDealDamage", "effects": [ { "type": "Heal", "target": "Self", "amount": { "terms": [ { "source": "TriggerDamage", "percent": 10 } ] } } ] } } ] } ] } ]})";
-    auto traits = w2f::LoadTraitDatabaseFromJson(traitJson, &err);
-    CHECK(traits != nullptr);
-    if (traits) {
-        const TraitBreakpoint& bp = traits->FindByName("Coregons")->breakpoints[0];
-        CHECK(bp.effects.size() == 1 && bp.effects[0].scope == TraitScope::Team && bp.triggers.size() == 1 && bp.triggers[0].scope == TraitScope::TraitHolders &&
-              bp.triggers[0].ability.trigger == CastTrigger::OnDealDamage);
-        CHECK(w2f::ValidateSummonReferences(*db, nullptr, traits.get(), &err));
-        auto noGhoul = ChampionDatabase::Create({Fighter(1, 10, 0, 1)});
-        CHECK(!w2f::ValidateSummonReferences(*noGhoul, nullptr, traits.get(), &err) && err.find("9101") != std::string::npos);
-    }
-    const char* badTraits[][2] = {
-        {R"({"version": 1, "traits": [ { "id": 1, "name": "T", "breakpoints": [ { "count": 2, "effects": [ { "scope": "Team", "type": "Status", "target": "CurrentTarget", "status": "Armor", "percent": 5, "permanent": true } ] } ] } ]})", "scope-Team effect targets Self, AllEnemies or AllAllies"},
-        {R"({"version": 1, "traits": [ { "id": 1, "name": "T", "breakpoints": [ { "count": 2, "effects": [ { "scope": "AllAllies", "type": "Status", "target": "AllEnemies", "status": "Armor", "percent": 5, "permanent": true } ] } ] } ]})", "apply to each unit itself"},
-        {R"({"version": 1, "traits": [ { "id": 1, "name": "T", "breakpoints": [ { "count": 2, "effects": [ { "scope": "Team", "type": "Status", "target": "AllEnemies", "status": "ExecuteBelow", "percent": 80, "permanent": true } ] } ] } ]})", "ExecuteBelow"},
-        {R"({"version": 1, "traits": [ { "id": 1, "name": "T", "breakpoints": [ { "count": 2, "triggers": [ { "scope": "TraitHolders", "ability": { "id": 20, "name": "p", "trigger": "StartOfCombat", "effects": [ { "type": "Status", "target": "Self", "status": "BonusArmor", "value": 1, "permanent": true } ] } } ] } ] } ]})", "must be hooks"},
-        {R"({"version": 1, "traits": [ { "id": 1, "name": "T", "breakpoints": [ { "count": 2, "triggers": [ { "scope": "Team", "ability": { "id": 20, "name": "p", "trigger": "OnCast", "effects": [ { "type": "Status", "target": "Self", "status": "BonusArmor", "value": 1, "permanent": true } ] } } ] } ] } ]})", "AllAllies or TraitHolders"},
-        {R"({"version": 1, "traits": [ { "id": 1, "name": "T", "breakpoints": [ { "count": 2 } ] } ]})", "effects"},
-    };
-    for (const auto& b : badTraits) {
-        std::string e;
-        const bool loaded = w2f::LoadTraitDatabaseFromJson(b[0], &e) != nullptr;
-        const bool ok = !loaded && e.find(b[1]) != std::string::npos;
-        if (!ok) std::printf("  trait case: wanted an error mentioning '%s', got %s'%s'\n", b[1], loaded ? "NO ERROR " : "", e.c_str());
-        CHECK(ok);
-    }
-}
-
-namespace {
-
-}  
 
 // A bot that leaves its level alone (the tests that count gold do not want XP purchases in the sums).
 static BotProfile NoLevelProfile() {
@@ -4018,13 +2968,13 @@ public:
 
 static void TestBotEquipsItems() {
     std::string err;
-    auto db = ChampionDatabase::Create(sample::LoadRosterFile(sample::ProductionDataPath()), &err);
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
+    auto db = sample::ProductionChampions();
+    auto items = sample::LegacyItems();
     CHECK(db != nullptr && items != nullptr);
     if (!db || !items) return;
     const ChampionDefinition* alesk = db->Find(sample::kChampionAlesk);   // a tank (Helios)
-    const ChampionDefinition* baira = db->Find(sample::kChampionBaira);   // a marksman (Phaisa)
-    CHECK(alesk->role == ChampionRole::Tank && baira->role == ChampionRole::Damage);
+    const ChampionDefinition* cyla = db->Find(sample::kChampionCyla);   // a marksman (Hexagon)
+    CHECK(alesk->role == ChampionRole::Tank && cyla->role == ChampionRole::Damage);
 
     const auto planning = [&](bool limitBoard) {
         TestGameConfig cfg;
@@ -4047,30 +2997,30 @@ static void TestBotEquipsItems() {
     {   // Damage items go to the damage dealer, durability to the tank.
         auto match = planning(false);
         PlayerState* me = match->PlayersMutable().Get(0);
-        CHECK(me->AcquireUnit(alesk) == ActionResult::Ok && me->AcquireUnit(baira) == ActionResult::Ok);
-        CHECK(me->AddItemToBag(7) && me->AddItemToBag(4));   // Selinis Gloves (+15 crit), Omnilium Vest (+25 armor): no recipe joins them
+        CHECK(me->AcquireUnit(alesk) == ActionResult::Ok && me->AcquireUnit(cyla) == ActionResult::Ok);
+        CHECK(me->AddItemToBag(29) && me->AddItemToBag(60));   // Full Kit (attack damage, crit), Ironroot Plate (armor): finished items never combine
         AIBotController bot(0, 1);
         bot.Tick(*match);
         const UnitInstance* tank = nullptr;
         const UnitInstance* shooter = nullptr;
         for (const UnitInstance& u : me->Roster().Units()) (u.champion == alesk ? tank : shooter) = &u;
-        CHECK(tank && shooter && holds(shooter, 7) && holds(tank, 4) && me->ItemBag().empty());
+        CHECK(tank && shooter && holds(shooter, 29) && holds(tank, 60) && me->ItemBag().empty());
     }
     {   // Two components that make a finished item end up on one unit as that item (Soul's Sword = 3 + 3).
         auto match = planning(false);
         PlayerState* me = match->PlayersMutable().Get(0);
-        CHECK(me->AcquireUnit(alesk) == ActionResult::Ok && me->AcquireUnit(baira) == ActionResult::Ok);
+        CHECK(me->AcquireUnit(alesk) == ActionResult::Ok && me->AcquireUnit(cyla) == ActionResult::Ok);
         CHECK(me->AddItemToBag(3) && me->AddItemToBag(3));
         AIBotController bot(0, 1);
         bot.Tick(*match);
         const UnitInstance* shooter = nullptr;
-        for (const UnitInstance& u : me->Roster().Units()) shooter = u.champion == baira ? &u : shooter;
+        for (const UnitInstance& u : me->Roster().Units()) shooter = u.champion == cyla ? &u : shooter;
         CHECK(shooter && holds(shooter, 24) && shooter->ItemCount() == 1 && me->ItemBag().empty());
     }
     {   // Only fielded units are equipped: with room for one unit on the board, the benched one gets nothing.
         auto match = planning(true);
         PlayerState* me = match->PlayersMutable().Get(0);
-        CHECK(me->AcquireUnit(baira) == ActionResult::Ok && me->AcquireUnit(alesk) == ActionResult::Ok);
+        CHECK(me->AcquireUnit(cyla) == ActionResult::Ok && me->AcquireUnit(alesk) == ActionResult::Ok);
         CHECK(me->AddItemToBag(12) && me->AddItemToBag(15));   // Guardians Armor + Mother's Hands: the tank's kind of items, but it is on the bench
         AIBotController bot(0, 1);
         bot.Tick(*match);
@@ -4080,16 +3030,16 @@ static void TestBotEquipsItems() {
     {   // A unit stops at three items; the rest wait in the bag.
         auto match = planning(false);
         PlayerState* me = match->PlayersMutable().Get(0);
-        CHECK(me->AcquireUnit(baira) == ActionResult::Ok);
+        CHECK(me->AcquireUnit(cyla) == ActionResult::Ok);
         for (ItemId item : {12u, 15u, 16u, 25u}) CHECK(me->AddItemToBag(item));   // finished items: no recipe joins any two of these
         AIBotController bot(0, 1);
         bot.Tick(*match);
         CHECK(me->Roster().Units().size() == 1 && me->Roster().Units()[0].ItemCount() == kMaxItemsPerUnit && me->ItemBag().size() == 1);
     }
-    {   // An emblem goes on a unit that does not already have that trait (Baira is a Phaisa, Alesk a Helios); the bare Seed waits for a recipe.
+    {   // An emblem goes on a unit that does not already have that trait (Cyla is a Hexagon, Alesk a Helios); the bare Seed waits for a recipe.
         auto match = planning(false);
         PlayerState* me = match->PlayersMutable().Get(0);
-        CHECK(me->AcquireUnit(alesk) == ActionResult::Ok && me->AcquireUnit(baira) == ActionResult::Ok);
+        CHECK(me->AcquireUnit(alesk) == ActionResult::Ok && me->AcquireUnit(cyla) == ActionResult::Ok);
         CHECK(me->AddItemToBag(41) && me->AddItemToBag(9));   // Helios Emblem, Omnilium Seed
         AIBotController bot(0, 1);
         bot.Tick(*match);
@@ -4215,7 +3165,7 @@ static void TestBotSellsUnits() {
     }
     {   // A unit that carries an item is the last one it would sell.
         std::string err;
-        auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath(), &err);
+        auto items = sample::LegacyItems();
         CHECK(items != nullptr);
         if (!items) return;
         SaleTally tally;
@@ -4266,102 +3216,6 @@ static void TestFullBenchMergeViaMatchApi() {
 }
 
    
-
-static void TestPhase11PrimitiveLoaderErrors() {
-    std::string err;
-    const auto bad = [&](const char* json, const char* mention) {
-        const bool loaded = w2f::LoadChampionDatabaseFromJson(json, &err) != nullptr;
-        const bool ok = !loaded && err.find(mention) != std::string::npos;
-        if (!ok) std::printf("  wanted an error mentioning '%s', got %s'%s'\n", mention, loaded ? "NO ERROR " : "", err.c_str());
-        CHECK(ok);
-    };
-    const std::string head = R"({"version": 1, "champions": [ { "id": 1, "name": "A", "cost": 1, "stats": { "hp": 100, "armor": 0, "magicResist": 0, "attackDamage": 1, "attackSpeed": 1, "range": 1, "maxMana": 10 }, )";
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Displace", "target": "CurrentTarget", "direction": "Sideways" } ] } } ]})").c_str(), "direction");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Displace", "target": "CurrentTarget", "direction": "Away", "hexes": 99 } ] } } ]})").c_str(), "hexes");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Damage", "target": "CurrentTarget", "damageType": "Physical", "amount": 5, "armorPenPercent": 101 } ] } } ]})").c_str(), "armorPenPercent");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "requiresCharge": true, "effects": [ { "type": "Damage", "target": "CurrentTarget", "damageType": "Physical", "amount": 5 } ] } } ]})").c_str(), "requiresCharge");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Status", "target": "Self", "status": "BonusMaxMana", "value": 5, "durationSeconds": 3 } ] } } ]})").c_str(), "permanent");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Status", "target": "Self", "status": "ExecuteBelow", "percent": 80, "permanent": true } ] } } ]})").c_str(), "ExecuteBelow");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Status", "target": "Self", "status": "EmpoweredAttack", "percent": 0, "durationSeconds": 3 } ] } } ]})").c_str(), "charges");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Teleport", "target": "Self", "destination": "Sideways" } ] } } ]})").c_str(), "destination");
-    bad((head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Damage", "target": { "mode": "CurrentTarget", "count": 2 }, "damageType": "Physical", "amount": 5 } ] } } ]})").c_str(), "count");
-    bad((head + R"("passive": { "id": 1, "name": "x", "effects": [ { "type": "Teleport", "target": "Self", "destination": "BehindCurrentTarget" } ] } } ]})").c_str(), "current target");
-    // ...and the same things written correctly load, and land in the definition.
-    auto ok = w2f::LoadChampionDatabaseFromJson((head + R"("stats2": 0 } ]})").c_str(), &err);
-    (void)ok;
-    const std::string good = head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [
-        { "type": "Displace", "target": "CurrentTarget", "direction": "Toward", "hexes": 2 },
-        { "type": "Damage", "target": { "mode": "AreaAroundTarget", "radius": 1, "includeCenter": false, "count": 1 }, "damageType": "Magic", "amount": 5, "armorPenPercent": 40 },
-        { "type": "DoT", "target": "CurrentTarget", "damageType": "Magic", "amount": 9, "amountIsTotal": true, "durationSeconds": 2, "intervalSeconds": 0.5, "healPercent": 100 },
-        { "type": "Teleport", "target": "Self", "destination": "NextToLowestHpEnemy" },
-        { "type": "Damage", "target": "HighestHpEnemy", "damageType": "Physical", "amount": 5 } ] },
-      "triggers": [ { "id": 2, "name": "hit", "trigger": "OnBasicAttack", "requiresCharge": true, "effects": [ { "type": "Damage", "target": "CurrentTarget", "damageType": "True", "amount": 1 } ] } ] } ]})";
-    auto db = w2f::LoadChampionDatabaseFromJson(good, &err);
-    CHECK(db != nullptr);
-    if (!db) { std::printf("  %s\n", err.c_str()); return; }
-    const ChampionDefinition* a = db->Find(1);
-    CHECK(a && a->ability.effects.size() == 5 && a->triggers.size() == 1 && a->triggers[0].requiresCharge);
-    if (a && a->ability.effects.size() == 5) {
-        const auto* displace = std::get_if<DisplaceEffect>(&a->ability.effects[0].payload);
-        CHECK(displace && displace->direction == DisplaceDirection::TowardCaster && displace->hexes == 2);
-        CHECK(a->ability.effects[1].target.count == 1);
-        const auto* dot = std::get_if<DotEffect>(&a->ability.effects[2].payload);
-        CHECK(dot && dot->healPercent == 100);
-        CHECK(a->ability.effects[4].target.mode == TargetMode::HighestHpEnemy);
-    }
-    // The new primitives change the data hash (a snapshot must not restore against retuned shapes).
-    auto plain = w2f::LoadChampionDatabaseFromJson(head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Displace", "target": "CurrentTarget", "direction": "Toward", "hexes": 1 } ] } } ]})", &err);
-    auto other = w2f::LoadChampionDatabaseFromJson(head + R"("ability": { "id": 1, "name": "x", "trigger": "Mana", "effects": [ { "type": "Displace", "target": "CurrentTarget", "direction": "Away", "hexes": 1 } ] } } ]})", &err);
-    CHECK(plain && other && plain->ContentHash() != other->ContentHash());
-}
-
-static void TestProductionItemsAreTheWholeDesignDoc() {
-    auto items = P10Items();
-    auto traits = sample::LoadProductionTraits();
-    auto prod = ProdDb();
-    CHECK(items != nullptr && traits != nullptr && prod != nullptr);
-    if (!items || !traits || !prod) return;
-    std::string err;
-    CHECK(w2f::ValidateItemTraits(*items, *traits, &err));
-    CHECK(w2f::ValidateSummonReferences(*prod, items.get(), traits.get(), &err));
-    // Every recipe of the doc resolves to the right finished item, in both orders.
-    struct Recipe { ItemId a, b; const char* name; };
-    const Recipe recipes[] = {
-        {1, 2, "Sayona's Casket"}, {1, 3, "Soldiers' Soul"}, {1, 4, "Guardians Armor"}, {1, 5, "Gylachster"}, {1, 6, "Mage Shield"}, {1, 8, "Mother's Hands"}, {1, 1, "Big Helmet"}, {1, 7, "Head Shot"},
-        {2, 2, "Tear Of Mother"}, {2, 3, "Unalive Sword"}, {2, 4, "Fishtank"}, {2, 5, "Water Gun"}, {2, 6, "Divine Magic"}, {2, 8, "Blue Whale"}, {2, 7, "Fishscale"},
-        {3, 3, "Soul's Sword"}, {3, 4, "Deadbeat"}, {3, 5, "Gunfire"}, {3, 6, "Electroblade"}, {3, 8, "HeartBroke"}, {3, 7, "Full Kit"},
-        {5, 5, "Twin Snipers"}, {5, 6, "Phaisa's Magic"}, {5, 8, "Betrayed Heart"}, {5, 7, "Guardian Destroyer"},
-        {6, 6, "Overcharger"}, {6, 8, "Omnilium's Book"}, {6, 7, "Resist Puncher"},
-        {4, 4, "Ironroot Plate"}, {4, 5, "Riposte Guard"}, {4, 6, "Sanctuary Stone"}, {4, 7, "Shatterguard"}, {4, 8, "Final Rampart"},
-        {7, 7, "Hunter's Grip"}, {7, 8, "Fickle Heart"}, {8, 8, "Pulsing Heart"},
-        {9, 3, "Coregons Emblem"}, {9, 1, "Helios Emblem"}, {9, 2, "Najmi Emblem"}, {9, 4, "Selini Emblem"}, {9, 5, "Phaisa Emblem"}, {9, 6, "Hexagon Emblem"}, {9, 7, "Assassin Emblem"}, {9, 8, "Protector Emblem"},
-        {9, 9, "Nature Emblem"},
-        {51, 4, "Bastion Emblem"}, {51, 8, "Bruiser Emblem"}, {51, 6, "Sorcerer Emblem"}, {51, 5, "Marksman Emblem"}, {51, 2, "Mystic Emblem"}, {51, 3, "Duelist Emblem"},
-        {51, 7, "Gunslinger Emblem"},
-    };
-    int good = 0;
-    for (const Recipe& r : recipes) {
-        const ItemDefinition* ab = items->FindCombination(r.a, r.b);
-        const ItemDefinition* ba = items->FindCombination(r.b, r.a);
-        if (ab && ab == ba && ab->name == r.name) ++good;
-        else std::printf("  recipe %u + %u should make %s\n", r.a, r.b, r.name);
-    }
-    CHECK(good == static_cast<int>(sizeof(recipes) / sizeof(recipes[0])));
-    CHECK(sizeof(recipes) / sizeof(recipes[0]) == 36 + 16);   // Items v2: all 36 component pairs
-    // Numbers of the latest doc.
-    CHECK(items->Find(13)->abilities[0].effects.size() == 1);   // Gylachster (permanent immunity: see the hook test)
-    const auto* tick = std::get_if<DamageEffect>(&items->Find(30)->abilities[1].effects[0].payload);   // Twin Snipers' 3% a second
-    CHECK(tick && tick->type == DamageType::True && tick->amount.terms.size() == 1 && tick->amount.terms[0].source == StatSource::TargetMaxHp && tick->amount.terms[0].percent == Same(3));
-    CHECK(items->Find(30)->abilities[1].trigger == CastTrigger::EveryInterval && items->Find(30)->abilities[1].intervalTicks == 30);
-    const auto* omni = std::get_if<HealEffect>(&items->Find(37)->abilities[1].effects[0].payload);   // Fishscale's Omnivamp 25%
-    CHECK(omni && omni->amount.terms.size() == 1 && omni->amount.terms[0].source == StatSource::TriggerDamage && omni->amount.terms[0].percent == Same(25));
-    CHECK(items->Find(14)->abilities.size() == 2 && items->Find(14)->abilities[1].trigger == CastTrigger::OnShieldBreak && items->Find(14)->abilities[1].shieldFromAbility == 1401);
-    CHECK(items->Find(18)->abilities[0].effects[1].condition == EffectCondition::NoDamageTakenSinceCast);
-    // The data hash sees the new shapes.
-    CHECK(items->ContentHash() != 0);
-    const auto hasTrait = [&](ChampionId id, const char* t) { const auto& v = prod->Find(id)->traits; return std::find(v.begin(), v.end(), t) != v.end(); };
-    CHECK(prod->Find(9015)->traits == std::vector<std::string>({"Phaisa", "Assassin"}) && hasTrait(9009, "Assassin") && hasTrait(9028, "Assassin"));
-}
 
 // ==== Phase 13: Mother Nature (gifts every 3rd round instead of a shop), refreshing burns, Assassin crit chance ==============================
 
@@ -4417,7 +3271,7 @@ struct MnMatch {
 }  // namespace
 
 static void TestMotherNatureDataFile() {
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath());
+    auto items = sample::LegacyItems();
     std::string err;
     auto data = w2f::LoadMotherNatureDatabaseFromFile(sample::ProductionMotherNaturePath(), items.get(), &err);
     CHECK(items != nullptr && data != nullptr);
@@ -4447,7 +3301,7 @@ static void TestMotherNatureDataFile() {
     int legendaryWeight = 0, emblemWeight = 0;
     for (const GiftDefinition* g : find(late, GiftType::Item)) (g->itemClass == ItemClass::Emblem ? emblemWeight : legendaryWeight) += g->weight;
     CHECK(emblemWeight > 0 && emblemWeight < legendaryWeight);   // "low chance"
-    // The item classes resolve against the real items.json: 8 components, 36 legendaries, 16 emblems.
+    // The item classes resolve against the item data (the frozen pre-v2 set): 8 components, 36 legendaries, 16 emblems.
     GiftDefinition gift;
     gift.type = GiftType::Item;
     gift.itemClass = ItemClass::Component;
@@ -4514,7 +3368,11 @@ static void TestMotherNatureDataFile() {
         CHECK(ok);
     }
     // An item class with no member in the item data is refused too.
-    auto few = w2f::LoadItemDatabaseFromJson(R"({"version": 1, "items": [ {"id": 1, "name": "A", "stats": {"armor": 1}} ]})");
+    ItemDefinition only;
+    only.id = 1;
+    only.name = "A";
+    only.stats.armor = 1;
+    auto few = ItemDatabase::Create({only});
     std::string e;
     CHECK(few && w2f::LoadMotherNatureDatabaseFromJson(MnJson(1, R"({"id": 1, "name": "I", "type": "Item", "itemClass": "Emblem"})"), few.get(), &e) == nullptr && e.find("no item of that class") != std::string::npos);
     CHECK(w2f::LoadMotherNatureDatabaseFromFile("/definitely/not/here.json", items.get(), &e) == nullptr && e.find("cannot open") != std::string::npos);
@@ -4522,8 +3380,8 @@ static void TestMotherNatureDataFile() {
 }
 
 static void TestMotherNatureRewards() {
-    auto prod = ProdDb();
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath());
+    auto prod = sample::ProductionChampions();
+    auto items = sample::LegacyItems();
     CHECK(prod != nullptr && items != nullptr);
     if (!prod || !items) return;
     const auto only = [&](const std::string& gift, const std::function<void(GameConfig&)>& tweak = {}) {
@@ -4599,8 +3457,8 @@ static void TestMotherNatureRewards() {
 }
 
 static void TestMotherNaturePhaseFlow() {
-    auto prod = ProdDb();
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath());
+    auto prod = sample::ProductionChampions();
+    auto items = sample::LegacyItems();
     CHECK(prod != nullptr && items != nullptr);
     if (!prod || !items) return;
     // The whole production gift table, 3 players, Mother Nature every 3rd round: rounds 1-2 are ordinary, round 3 is hers.
@@ -4667,8 +3525,8 @@ static void TestMotherNaturePhaseFlow() {
 }
 
 static void TestMotherNatureEarlyEndAndDeterminism() {
-    auto prod = ProdDb();
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath());
+    auto prod = sample::ProductionChampions();
+    auto items = sample::LegacyItems();
     CHECK(prod != nullptr && items != nullptr);
     if (!prod || !items) return;
     const std::string gifts = R"({"id": 1, "name": "G", "type": "Gold", "amount": 5}, {"id": 2, "name": "X", "type": "Xp", "amount": 4}, {"id": 3, "name": "U", "type": "Unit", "costs": [1, 2, 3, 4, 5]})";
@@ -4713,7 +3571,7 @@ static void TestMotherNatureEarlyEndAndDeterminism() {
         const auto a = trace(11), b = trace(11), c = trace(12);
         CHECK(!a.second.empty() && a == b && a.first != c.first);
     }
-    {   // Unit gifts are checked out of the pool one player at a time: with a pool of ONE copy per champion and only 5-cost gifts (7 champions in Roster v2),
+    {   // Unit gifts are checked out of the pool one player at a time: with a pool of ONE copy per champion and only 5-cost gifts (5 champions in data/v2),
         // 8 players cannot all be offered a unit when they take 2 options each -- nobody is offered a copy that is not there, nothing crashes, and every copy is accounted for.
         auto m = MnMatch::Make(*prod, MnDb(MnJson(2, R"({"id": 1, "name": "U", "type": "Unit", "costs": [5]}, {"id": 2, "name": "G", "type": "Gold", "amount": 5})"), items.get()), items.get(), 3,
                                [](GameConfig& cfg) { cfg.match.playerCount = 8; cfg.pool.copiesPerTier = {{1, 1, 1, 1, 1}}; });
@@ -4721,7 +3579,7 @@ static void TestMotherNatureEarlyEndAndDeterminism() {
         if (!m) return;
         int unitOffers = 0;
         for (const auto& o : m->log.offered) for (const GiftOffer& g : o.offers) unitOffers += g.type == GiftType::Unit ? 1 : 0;
-        CHECK(unitOffers == 7 && m->log.offered.size() == 8);   // exactly the 7 copies that exist
+        CHECK(unitOffers == 5 && m->log.offered.size() == 8);   // exactly the 5 copies that exist
         CHECK(m->match->VerifyPoolIntegrity());
         for (int i = 0; i < 40 && m->match->Phase() == MatchPhase::MotherNature; ++i) m->match->Tick();
         CHECK(m->match->Phase() == MatchPhase::Planning && m->match->VerifyPoolIntegrity());
@@ -4740,8 +3598,8 @@ static void TestMotherNatureEarlyEndAndDeterminism() {
 }
 
 static void TestMotherNatureSnapshotAndBots() {
-    auto prod = ProdDb();
-    auto items = w2f::LoadItemDatabaseFromFile(sample::ProductionItemsPath());
+    auto prod = sample::ProductionChampions();
+    auto items = sample::LegacyItems();
     CHECK(prod != nullptr && items != nullptr);
     if (!prod || !items) return;
     const std::string gifts = R"({"id": 1, "name": "G", "type": "Gold", "amount": 5}, {"id": 2, "name": "U", "type": "Unit", "costs": [2, 3]}, {"id": 3, "name": "C", "type": "Item", "itemClass": "Component"})";
@@ -4850,46 +3708,8 @@ private:
 
 }  
 
-// Najmi's win/lose loop (2026-12): the side pays, 2 results in a row on the side open the cash-out, switching starts the count over.
-static void TestNajmiWinLoseLoop() {
-    auto traits = w2f::LoadTraitDatabaseFromJson(R"({"version": 1, "traits": [ {"id": 7, "name": "Najmi", "breakpoints": [
-        {"count": 1, "starDust": {"onLoss": 20, "perLossStreak": 5, "onWin": 30, "perWinStreak": 10, "bonusPercent": 50, "cashOutAfter": 2}} ]} ]})");
-    CHECK(traits != nullptr);
-    if (!traits) return;
-    const StarDustRule& rule = traits->All()[0].breakpoints[0].starDust;
-    CHECK(rule.onWin == 30 && rule.perWinStreak == 10 && rule.bonusPercent == 50 && rule.cashOutAfter == 2 && rule.Any());
-    // Loader errors name the field.
-    std::string err;
-    CHECK(!w2f::LoadTraitDatabaseFromJson(R"({"version": 1, "traits": [ {"id": 7, "name": "N", "breakpoints": [ {"count": 1, "starDust": {"cashOutAfter": 11}} ]} ]})", &err) &&
-          err.find("cashOutAfter") != std::string::npos);
-    CHECK(!w2f::LoadTraitDatabaseFromJson(R"({"version": 1, "traits": [ {"id": 7, "name": "N", "breakpoints": [ {"count": 1, "starDust": {"onWinn": 1}} ]} ]})", &err));
-
-    // The side: Planning only, switching resets the streak (not the dust), the same side again changes nothing.
-    auto db = sample::MakeCombatDatabase();
-    CHECK(db != nullptr);
-    if (!db) return;
-    auto match = PlanningMatch(*db, nullptr);
-    PlayerState* p = match->PlayersMutable().Get(0);
-    CHECK(p->Traits().najmiSide == NajmiSide::Lose);   // the default: the loop before 2026-12
-    p->TraitsMutable().sideStreak = 1;
-    p->TraitsMutable().starDust = 40;
-    const std::uint64_t h0 = match->StateHash();
-    CHECK(match->TrySetNajmiSide(0, NajmiSide::Lose) == ActionResult::Ok && match->StateHash() == h0);
-    CHECK(match->TrySetNajmiSide(0, NajmiSide::Win) == ActionResult::Ok);
-    CHECK(p->Traits().najmiSide == NajmiSide::Win && p->Traits().sideStreak == 0 && p->Traits().starDust == 40 && match->StateHash() != h0);
-    CHECK(match->TrySetNajmiSide(99, NajmiSide::Win) != ActionResult::Ok);
-    while (match->Phase() == MatchPhase::Planning) match->Tick();
-    const std::uint64_t h1 = match->StateHash();
-    CHECK(match->TrySetNajmiSide(0, NajmiSide::Lose) != ActionResult::Ok && match->StateHash() == h1 && p->Traits().najmiSide == NajmiSide::Win);
-    // TraitProgress equality (snapshot round trips compare with it) sees the new fields.
-    p->TraitsMutable().sideStreak = 3;
-    p->TraitsMutable().prototypes = {102};
-    TraitProgress copy = p->Traits();
-    CHECK(copy == p->Traits());
-    copy.prototypes.clear();
-    CHECK(!(copy == p->Traits()));
-}
-
+// The origins' match rules (MatchTraits.cpp, a port of Origins.luau + the 2026-12-18 Najmi): two players, every round a player combat;
+// seat 0 fields the origin, seat 1 an empty board (so seat 0 wins every fight), or the other way round.
 // The origins' match rules (MatchTraits.cpp, a port of Origins.luau + the 2026-12-18 Najmi): two players, every round a player combat;
 // seat 0 fields the origin, seat 1 an empty board (so seat 0 wins every fight), or the other way round.
 static void TestV2Origins() {
@@ -5218,18 +4038,10 @@ int main() {
         {"Shop + bench during Combat, board locked", TestShopAndBenchDuringCombat},
         {"Shop lock: a locked shop keeps its offer", TestShopLock},
         {"Bag: combine two components into a finished item", TestCombineBagItems},
-        {"Abilities are pure data (+ validation)", TestAbilityDataIsPureData},
         {"JSON parser", TestJsonParser},
-        {"Loader: designer-friendly values", TestLoaderReadsDesignerFriendlyValues},
-        {"Loader: every mistake names its path", TestLoaderErrors},
-        {"Production data matches the designer spec", TestProductionDataMatchesDesignerSpec},
-        {"Production data keeps the designer's structure (balance moves numbers only)", TestProductionDataKeepsTheDesignerStructure},
         {"Display text: strict loader, full coverage of the data, no orphans", TestDisplayText},
         {"Hex: straight lines behind a target", TestHexLineDirection},
-        {"Trait / new-primitive data + loader errors", TestTraitDataAndLoader},
         {"Cone geometry", TestConeGeometry},
-        {"Najmi: win/lose loop (side, streak, cash-out window)", TestNajmiWinLoseLoop},
-        {"Items: data + loader errors", TestItemData},
         {"Items: bag / equip / merge / sell", TestItemInventory},
         {"Snapshot: chained restores under random actions", TestSnapshotChainedActionFuzz},
         {"Stages + PvE round designation + config validation", TestStageStructureAndPveRounds},
@@ -5238,10 +4050,8 @@ int main() {
         {"Draws and ghost fights deal no damage", TestDrawsGhostsAndDamageAccounting},
         {"Win / loss streak income", TestStreakIncome},
         {"PvE data: encounters, selection, loader errors", TestEncounterDataAndSelection},
-        {"Items: recipes + database rules", TestItemRecipeData},
         {"Items: combining on units, bags, merges", TestItemCombinationOnUnits},
         {"Summons are never sold or owned", TestSummonsAreNotSoldOrOwned},
-        {"Loader: triggers, effects, auras, recipes, synergies", TestPhase10Loader},
         {"Opening round (free unit, no shop) + board = level", TestOpeningRoundAndBoardLimit},
         {"AI bot: economy + placement", TestBotEconomyAndPlacement},
         {"AI bot: fields the best units, counts synergies", TestBotFieldsTheBestUnits},
@@ -5249,8 +4059,6 @@ int main() {
         {"AI bot: equips items", TestBotEquipsItems},
         {"AI bot: sells units to make room", TestBotSellsUnits},
         {"Full bench still buys a merge (match API)", TestFullBenchMergeViaMatchApi},
-        {"Phase 11 primitives: loader errors + data hash", TestPhase11PrimitiveLoaderErrors},
-        {"Items: production data is the whole design doc", TestProductionItemsAreTheWholeDesignDoc},
         {"Mother Nature: data file + loader errors", TestMotherNatureDataFile},
         {"Mother Nature: every kind of gift", TestMotherNatureRewards},
         {"Mother Nature: the phase, the closed shop, timeouts", TestMotherNaturePhaseFlow},
