@@ -210,8 +210,8 @@ void AIBotController::PickGift(MatchManager& match) {
     if (!offers.empty()) match.TryPickGift(player_, best);
 }
 
-// Trait system v2: a Hexagon module offer takes the first option; a Najmi cash-out is taken once it is worth it (300+ star dust: a choice of
-// completed items), or at 200+ when the bot is in trouble; otherwise it is left on offer and the bank keeps growing. Deterministic.
+// The origins: a Hexagon module offer takes the first option; a Najmi cash-out is taken once it gives a prototype (tier 3+: 30+ dust), or at
+// tier 2 when the bot is in trouble; otherwise it is left on offer and the bank keeps growing. Deterministic.
 void AIBotController::AnswerTraitChoice(MatchManager& match) {
     const TraitChoice& choice = match.PendingTraitChoice(player_);
     if (!choice.Pending()) return;

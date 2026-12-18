@@ -598,6 +598,8 @@ std::unique_ptr<Data> LoadData(const std::string& dir, std::string* error) {
             r.OptStr(it, "trait", d.trait, path);
             Num tier = 0;
             if (r.OptInt(it, "tier", tier, path)) d.tier = static_cast<int>(tier);
+            r.OptStr(it, "side", d.side, path);
+            if (!d.side.empty() && d.side != "Win" && d.side != "Lose") r.Fail(path + ".side", "a Najmi side is \"Win\" or \"Lose\"");
             if (data->items.count(d.id) != 0) r.Fail(path, "item id used twice");
             data->items[d.id] = std::move(d);
         }

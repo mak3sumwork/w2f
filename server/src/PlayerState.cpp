@@ -25,8 +25,19 @@ PlayerState::PlayerState(PlayerId id, const PlayerConfig& playerConfig, const Sh
 
 PlayerState::~PlayerState() = default;
 
+// Board slots: the level, plus what items on fielded units add (Crown of the Seed: Origins.luau syncCapacity).
 void PlayerState::SyncBoardCapacity() {
-    roster_.SetBoardCapacity(config_.limitBoardToLevel ? level_ : kBoardRows * kBoardColumns);
+    int extra = 0;
+    if (items_ != nullptr) {
+        for (const UnitInstance& u : roster_.Units()) {
+            if (u.location != LocationType::Board) continue;
+            for (ItemId item : u.items) {
+                const ItemDefinition* def = item != 0 ? items_->Find(item) : nullptr;
+                extra += def != nullptr ? def->extraBoardSlots : 0;
+            }
+        }
+    }
+    roster_.SetBoardCapacity(config_.limitBoardToLevel ? level_ + extra : kBoardRows * kBoardColumns);
 }
 
 // ---- Leveling ----------------------------------------------------------------------------
@@ -194,7 +205,7 @@ ActionResult PlayerState::SellUnit(UnitId unit) {
     for (ItemId item : sold.items) {
         if (item != 0) itemBag_.push_back(item);   // a sold unit's items are not lost
     }
-    const int value = SellValue(sold.champion->Price(), sold.starLevel);
+    const int value = sold.champion->IsPooled() ? SellValue(sold.champion->Price(), sold.starLevel) : 0;   // specials sell for 0
     gold_ += value;
     if (listener_) listener_->OnUnitSold(id_, sold, value);
     return ActionResult::Ok;
@@ -310,8 +321,8 @@ bool PlayerState::RestoreState(const PlayerRestoreData& data, std::string* error
         if (!knownItem(item)) return fail("item bag holds an unknown item");
     }
     const TraitProgress& tp = data.traits;
-    if (tp.traitGold < 0 || tp.takedownCounter < 0 || tp.starDust < 0 || tp.grantCombats < 0 || tp.moduleTiersOffered < 0 || tp.moduleTiersOffered > 3 ||
-        tp.modules.size() > 3 || tp.sideStreak < 0 || tp.sideStreak > 1000 || static_cast<int>(tp.najmiSide) > 1) {
+    if (tp.traitGold < 0 || tp.takedownCounter < 0 || tp.starDust < 0 || tp.phaisaCombats < 0 || tp.modules.size() > 6 || tp.prototypes.size() > 3 ||
+        tp.sideStreak < 0 || tp.sideStreak > 1000 || static_cast<int>(tp.najmiSide) > 1 || static_cast<int>(tp.seliniPath) > 1) {
         return fail("trait progress out of range");
     }
     for (const UnitInstance& unit : data.units) {
@@ -331,9 +342,11 @@ bool PlayerState::RestoreState(const PlayerRestoreData& data, std::string* error
     placement_ = data.placement;
     traits_ = data.traits;
     itemBag_ = data.itemBag;
-    SyncBoardCapacity();
+    roster_.SetBoardCapacity(kBoardRows * kBoardColumns);   // the layout check below must not depend on the slots
     if (!roster_.Restore(data.units, data.nextUnitSerial)) return fail("roster layout is inconsistent");
-    if (roster_.BoardCount() > roster_.BoardCapacity()) return fail("more units on the board than the level allows");
+    SyncBoardCapacity();
+    // (A board may stand above its slots: a Crown of the Seed moved to the bench lowers them without benching anyone.)
+    if (roster_.BoardCount() > kBoardRows * kBoardColumns) return fail("more units on the board than it has cells");
     if (!shop_->RestoreState(data.shopSlots, data.shopRng)) return fail("shop state does not fit the configuration");
     return true;
 }
@@ -348,11 +361,14 @@ bool PlayerState::GrantPlant(const ChampionDefinition* plant, int starLevel, int
     return true;
 }
 
-bool PlayerState::RemovePlant(UnitId unit) {
+bool PlayerState::RemoveGrantedUnit(UnitId unit) {
     const UnitInstance* found = roster_.Find(unit);
-    if (found == nullptr || !found->champion->plant) return false;
+    if (found == nullptr || found->champion->IsPooled()) return false;
     UnitInstance removed;
     roster_.Remove(unit, &removed);
+    for (ItemId item : removed.items) {
+        if (item != 0) itemBag_.push_back(item);
+    }
     if (listener_) listener_->OnUnitSold(id_, removed, 0);
     return true;
 }

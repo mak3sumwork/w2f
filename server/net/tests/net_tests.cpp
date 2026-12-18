@@ -1409,7 +1409,7 @@ static void TestNetworkedMatchEqualsBareEngine() {
     gc.match.playerCount = 2;
     std::string err;
     auto bare = MatchManager::Create(gc, *r.champions, r.cfg.seed, std::make_unique<V2CombatSimulator>(*r.v2data), &err, r.items.get(), r.encounters.get(),
-                                     nullptr, r.traits.get());
+                                     nullptr, r.traits.get(), r.v2data.get());
     CHECK(bare != nullptr);
     if (!bare) return;
     bare->Start();

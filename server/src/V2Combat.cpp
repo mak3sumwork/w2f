@@ -527,6 +527,7 @@ ChampionDefinition Definition(const v2::ChampionDef& c) {
     d.plant = c.special == v2::Special::Plant;
     d.special = c.special == v2::Special::Reward;
     d.teamSlots = d.plant ? 0 : c.slots;
+    if (d.special) d.price = kSpecialPrice;   // the Phaisa Queen's price in the special shop slot (Origins.SPECIAL_COST)
     return d;
 }
 
@@ -575,6 +576,9 @@ ItemDefinition ItemFrom(const v2::ItemDef& item) {
     d.engineEffects = !item.effects.Empty();
     d.emblem = item.kind == v2::ItemKind::Emblem;
     d.prototype = item.kind == v2::ItemKind::Prototype;
+    const v2::Mods effects = item.effects.Flat();
+    d.extraBoardSlots = I(effects.Get(v2::Mod::extraBoardSlot));
+    d.classCountsTwice = effects.Has(v2::Mod::classCountsTwice);
     return d;
 }
 
@@ -603,6 +607,12 @@ bool BuildV2Catalog(const v2::Data& data, V2Catalog& out, std::string* error) {
             TraitBreakpoint b;
             b.count = count;
             d.breakpoints.push_back(std::move(b));
+        }
+        for (std::size_t m = 0; m < t.modules.size(); ++m) {   // Hexagon: module id = 1-based index (TraitProgress::modules)
+            TraitModule module;
+            module.id = static_cast<std::uint32_t>(m + 1);
+            module.name = t.modules[m].name;
+            d.modules.push_back(std::move(module));
         }
         traits.push_back(std::move(d));
     }
@@ -665,7 +675,17 @@ std::vector<CombatOutcome> V2CombatSimulator::Simulate(const CombatContext& cont
             const PlayerState* player = context.players.Get(owners[team]);
             if (player == nullptr) continue;
             setup.hasSide[team] = true;
-            setup.sides[team].level = player->Level();
+            // Origins.Context: what the fight needs to know about this player's side (contracts' teamMods: not ported yet).
+            const TraitProgress& tp = player->Traits();
+            v2::SideContext& side = setup.sides[team];
+            side.level = player->Level();
+            side.seliniPath = tp.seliniPath == SeliniPath::Prosperity ? "Prosperity" : "Enlightenment";
+            side.seliniGold = tp.traitGold;
+            if (const v2::TraitDef* hexagon = data_.Trait("Hexagon")) {
+                for (std::uint32_t m : tp.modules) {
+                    if (m >= 1 && m <= hexagon->modules.size()) side.modules.push_back(hexagon->modules[m - 1].id);
+                }
+            }
             for (const UnitInstance& unit : player->Roster().Units()) {
                 if (unit.location != LocationType::Board || unit.champion == nullptr) continue;
                 if (data_.Champion(unit.champion->id) == nullptr) continue;   // not a v2 champion (old roster data): it sits out
@@ -689,6 +709,13 @@ std::vector<CombatOutcome> V2CombatSimulator::Simulate(const CombatContext& cont
             if (fight.winner == CombatWinner::Home) outcome.winnerSurvivors = fight.combat.survivors[0];
             if (fight.winner == CombatWinner::Away) outcome.winnerSurvivors = fight.combat.survivors[1];
             outcome.log = std::move(fight.combat);
+            std::map<UnitId, int> kills;   // Death events by killer: the roster units that started the fight
+            for (const v2::Event& e : fight.log.events) {
+                if (e.t != v2::EventType::Death || e.killer < 1 || static_cast<std::size_t>(e.killer) > ids.size()) continue;
+                const UnitId killer = ids[static_cast<std::size_t>(e.killer - 1)];
+                if (killer != kInvalidUnitId && killer < kMonsterUnitBase) kills[killer] += 1;
+            }
+            outcome.kills.assign(kills.begin(), kills.end());
         }
         outcomes.push_back(std::move(outcome));
     }

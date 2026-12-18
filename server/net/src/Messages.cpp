@@ -141,19 +141,14 @@ void WriteTraitChoice(JsonWriter& w, const TraitChoice& c) {
     w.Key("bonus_items").BeginArray();   // revision 6: the items a Najmi cash-out gives along with the picked one
     for (std::uint32_t o : c.bonusItems) w.UInt(o);
     w.EndArray();
-    w.Field("can_decline", c.kind == TraitChoiceKind::Prototype);
+    w.Field("can_decline", c.kind == TraitChoiceKind::Prototype);   // a Najmi cash-out may be put off (-1) until the next Planning
     w.EndObject();
 }
 
 // The path the match picked for each trait with paths (public: the same for everyone).
 void WriteTraitPaths(JsonWriter& w, const MatchManager& match) {
     w.Key("trait_paths").BeginArray();
-    for (const auto& [trait, path] : match.TraitPaths()) {
-        w.BeginObject();
-        w.Field("trait", trait);
-        w.Field("path", path);
-        w.EndObject();
-    }
+    (void)match;   // (since revision 12 always empty: Selini's path is per player, traits.selini_path)
     w.EndArray();
 }
 
@@ -480,10 +475,15 @@ std::string PrivateState(const MatchManager& match, PlayerId player) {
     w.Field("star_dust", tp.starDust);
     w.Field("najmi_side", tp.najmiSide == NajmiSide::Win ? "win" : "lose");   // revision 11: Najmi's win/lose loop
     w.Field("side_streak", tp.sideStreak);
-    w.Field("cash_out_ready", tp.cashOutReady);
+    w.Field("cash_out_ready", tp.sideStreak >= 2);
     w.Field("trait_gold", tp.traitGold);
     w.Field("takedown_counter", tp.takedownCounter);
-    w.Field("unit_granted", tp.unitGranted);
+    w.Field("unit_granted", tp.phaisaCombats >= 2);
+    w.Field("selini_path", tp.seliniPath == SeliniPath::Prosperity ? "prosperity" : "enlightenment");   // revision 12: the origins port
+    w.Field("phaisa_combats", tp.phaisaCombats);
+    w.Key("prototypes").BeginArray();
+    for (ItemId item : tp.prototypes) w.UInt(item);
+    w.EndArray();
     w.Key("modules").BeginArray();
     for (std::uint32_t m : tp.modules) w.UInt(m);
     w.EndArray();

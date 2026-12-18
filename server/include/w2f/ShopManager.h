@@ -36,6 +36,8 @@ public:
 
     // Puts a special unit (never in the pool: the Phaisa Queen) in the first slot; whatever was there goes back to the pool. False if it is already offered.
     bool OfferSpecial(const ChampionDefinition* champion);
+    // Takes a special offer back (the player no longer qualifies): its slot is left empty until the next refresh. False if it is not offered.
+    bool WithdrawSpecial(const ChampionDefinition* champion);
 
     // Return every unbought champion to the pool and empty the shop (used on elimination).
     void ReturnShopToPool();

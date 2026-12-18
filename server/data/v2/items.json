@@ -1413,6 +1413,7 @@
     "health": 0
    },
    "kind": "Prototype",
+   "side": "Win",
    "effects": {
     "pulseAttackEvery": 5,
     "pulseAttackDamage": 180,
@@ -1434,6 +1435,7 @@
     "health": 0
    },
    "kind": "Prototype",
+   "side": "Win",
    "effects": {
     "startUntargetableTicks": 120,
     "ambushCritBonus": 100
@@ -1454,6 +1456,7 @@
     "health": 0
    },
    "kind": "Prototype",
+   "side": "Lose",
    "effects": {
     "spellPullRadius": 2
    }
@@ -1473,6 +1476,7 @@
     "health": 0
    },
    "kind": "Prototype",
+   "side": "Win",
    "effects": {
     "columnAmp": 16
    }
@@ -1492,6 +1496,7 @@
     "health": 400
    },
    "kind": "Prototype",
+   "side": "Lose",
    "effects": {
     "deathExplosion": 40,
     "deathExplosionRadius": 2
@@ -1512,6 +1517,7 @@
     "health": 0
    },
    "kind": "Prototype",
+   "side": "Lose",
    "effects": {
     "startManaPercent": 70
    }

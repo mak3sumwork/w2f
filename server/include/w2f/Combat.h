@@ -179,6 +179,9 @@ struct CombatOutcome {
     PveDrop drop;           // PvE win only: what the player was given
     std::vector<PveDrop> loot;   // PvE: the encounter's guaranteed drops, paid win or lose (demo 1.1)
     CombatLog log;          // Empty for simulators that don't produce one.
+    // Set by the simulator: kills by roster unit (Death events by their killer; summons' kills are nobody's), ascending unit id.
+    // The origins count takedowns with it (Selini Prosperity gold, Najmi dust).
+    std::vector<std::pair<UnitId, int>> kills;
 };
 
 struct CombatContext {
@@ -189,7 +192,6 @@ struct CombatContext {
     int maxTicks = 0;        // Length of the Combat phase; a fight must finish (or time out) within this
     const EncounterDatabase* encounters = nullptr;   // monster boards for PvE matchups (may be null when there are none)
     const ChampionDatabase* champions = nullptr;     // where SummonEffects find their (summon-only) champion definitions
-    std::vector<std::pair<std::uint32_t, int>> traitPaths{};   // trait system v2: the path the match picked for each trait that has paths
 };
 
 class ICombatSimulator {

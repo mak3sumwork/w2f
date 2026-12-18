@@ -266,7 +266,7 @@ int main(int argc, char** argv) {
         GameConfig config;
         auto match = MatchManager::Create(config, *champions, seed, std::make_unique<V2CombatSimulator>(*v2data),
                                           &error, items.get(),
-                                          encounters.get(), motherNature.get(), traits.get());
+                                          encounters.get(), motherNature.get(), traits.get(), v2data.get());
         if (!match) { std::fprintf(stderr, "Cannot start a match: %s\n", error.c_str()); return 2; }
         match->AddListener(&collector);
         collector.match = match.get();

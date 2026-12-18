@@ -95,6 +95,8 @@ struct ItemDefinition {
     bool engineEffects = false;   // has v2 effects (the stats above are copied for the bots and tooltips)
     bool emblem = false;          // a v2 Emblem: a trait emblem, or one with a rule instead (Crown of the Seed, Orb of Echoes)
     bool prototype = false;       // a Najmi prototype: only from the Najmi cash-out, never a random drop
+    int extraBoardSlots = 0;      // v2 extraBoardSlot (Crown of the Seed): board slots while it rides on a fielded unit
+    bool classCountsTwice = false;   // v2 classCountsTwice (Orb of Echoes): the holder counts twice for its class traits
 
     bool IsCombined() const { return components[0] != 0 && components[1] != 0; }
     bool IsConsumable() const { return use != ItemUse::None; }

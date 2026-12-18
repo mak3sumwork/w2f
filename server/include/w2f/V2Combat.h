@@ -18,7 +18,8 @@
 //   V2Passive, amount = Fickle's roll 0..5), Rally (team, amount = the side's rally count), StatSteal (unit = victim, other =
 //   thief, subtype V2Stat, amount), Grow (unit, amount = permanent max Health it earned).
 // Unit ids: the roster unit ids (monsters kMonsterUnitBase + n), summons kSummonUnitBase + n in spawn order.
-// Items: not passed yet (A3: the match still hands out the old item ids).
+// Items: a unit's v2 item ids ride into the fight. Each side's SideContext (level, Selini path + gold, Hexagon modules) comes from
+// the player's TraitProgress (MatchTraits.cpp). CombatOutcome::kills = Death events by killer (roster unit ids), for the origins.
 
 #include <cstdint>
 #include <memory>
@@ -31,6 +32,8 @@
 #include "w2f/V2Sim.h"
 
 namespace w2f {
+
+constexpr int kSpecialPrice = 7;   // Origins.SPECIAL_COST: what a special unit (the Phaisa Queen) costs in the special shop slot
 
 enum class V2OutReason : std::uint8_t { Banish, Pilot };
 enum class V2Area : std::uint8_t { Spell, Burst, Trap, Jet, Pulse, Detonate, Supernova, Invention };

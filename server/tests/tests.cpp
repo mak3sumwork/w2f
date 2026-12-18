@@ -4883,11 +4883,213 @@ static void TestNajmiWinLoseLoop() {
     CHECK(match->TrySetNajmiSide(0, NajmiSide::Lose) != ActionResult::Ok && match->StateHash() == h1 && p->Traits().najmiSide == NajmiSide::Win);
     // TraitProgress equality (snapshot round trips compare with it) sees the new fields.
     p->TraitsMutable().sideStreak = 3;
-    p->TraitsMutable().cashOutReady = true;
+    p->TraitsMutable().prototypes = {102};
     TraitProgress copy = p->Traits();
     CHECK(copy == p->Traits());
-    copy.cashOutReady = false;
+    copy.prototypes.clear();
     CHECK(!(copy == p->Traits()));
+}
+
+// The origins' match rules (MatchTraits.cpp, a port of Origins.luau + the 2026-12-18 Najmi): two players, every round a player combat;
+// seat 0 fields the origin, seat 1 an empty board (so seat 0 wins every fight), or the other way round.
+static void TestV2Origins() {
+    std::string error;
+    auto data = v2::LoadData(std::string(W2F_DATA_DIR) + "/v2", &error);
+    CHECK(data != nullptr);
+    if (!data) return;
+    V2Catalog catalog;
+    CHECK(BuildV2Catalog(*data, catalog, &error));
+    if (!catalog.champions) return;
+    const ChampionDatabase& db = *catalog.champions;
+    const auto makeMatch = [&](std::uint64_t seed) {
+        GameConfig cfg;
+        cfg.match.playerCount = 2;
+        cfg.match.planningTicks = 30;
+        cfg.match.resolutionTicks = 3;
+        cfg.match.firstStagePveRounds = 0;
+        cfg.match.pveRoundInLaterStages = 0;
+        cfg.match.motherNatureEveryRounds = 0;
+        cfg.match.openingUnitCosts.clear();
+        auto match = MatchManager::Create(cfg, db, seed, std::make_unique<V2CombatSimulator>(*data), &error, catalog.items.get(),
+                                          catalog.encounters.get(), nullptr, catalog.traits.get(), data.get());
+        CHECK(match != nullptr);
+        if (match) match->Start();
+        return match;
+    };
+    // A unit onto the board at (x, y) through the match (so the upkeep runs). Returns its id.
+    const auto field = [&](MatchManager& m, PlayerId seat, ChampionId champion, int x, int y, int star = 1) {
+        PlayerState* p = m.PlayersMutable().Get(seat);
+        while (p->Level() < 9) p->AddXp(2);
+        CHECK(m.PoolMutable().Take(db.Find(champion), SharedChampionPool::CopiesForStarLevel(star)));
+        CHECK(p->AcquireUnit(db.Find(champion), 0, star) == ActionResult::Ok);
+        UnitId id = 0;
+        for (const UnitInstance& u : p->Roster().Units()) id = u.champion->id == champion ? u.id : id;
+        CHECK(m.TryMoveUnit(seat, id, LocationType::Board, x, y) == ActionResult::Ok);
+        return id;
+    };
+    const auto owns = [](const PlayerState& p, ChampionId champion) {
+        for (const UnitInstance& u : p.Roster().Units()) {
+            if (u.champion->id == champion) return &u;
+        }
+        return static_cast<const UnitInstance*>(nullptr);
+    };
+    const auto nextPlanning = [](MatchManager& m) {   // play one round to the next Planning
+        const int round = m.Round();
+        for (int guard = 0; guard < 100000 && !(m.Round() > round && m.Phase() == MatchPhase::Planning); ++guard) m.Tick();
+    };
+
+    // Selini: a path for every player from the seed (the same twice; both paths occur).
+    {
+        bool seen[2] = {false, false};
+        for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+            auto a = makeMatch(seed), b = makeMatch(seed);
+            if (!a || !b) return;
+            for (PlayerId seat : {PlayerId{0}, PlayerId{1}}) {
+                const SeliniPath path = a->Players().Get(seat)->Traits().seliniPath;
+                CHECK(path == b->Players().Get(seat)->Traits().seliniPath);
+                seen[static_cast<int>(path)] = true;
+            }
+        }
+        CHECK(seen[0] && seen[1]);
+        // Enlightenment: +1 XP after a player combat with Selini (2).
+        auto m = makeMatch(5);
+        if (!m) return;
+        PlayerState* p = m->PlayersMutable().Get(0);
+        p->TraitsMutable().seliniPath = SeliniPath::Enlightenment;
+        field(*m, 0, 9025, 2, 0);   // Nyx
+        field(*m, 0, 9009, 3, 0);   // Lunis
+        const int xp = p->Xp(), level = p->Level();
+        nextPlanning(*m);
+        CHECK(p->Level() > level || p->Xp() == xp + 1 + m->Config().player.passiveXpPerRound);
+    }
+    // Nature: (2) grows Stonebark (a Tank: front row, centre first); it goes when (2) is gone. It takes no board slot.
+    {
+        auto m = makeMatch(3);
+        if (!m) return;
+        PlayerState* p = m->PlayersMutable().Get(0);
+        field(*m, 0, 9046, 0, 0);   // Moss
+        CHECK(owns(*p, 9110) == nullptr);
+        const UnitId thorn = field(*m, 0, 9047, 1, 0);
+        const UnitInstance* stump = owns(*p, 9110);
+        CHECK(stump != nullptr && stump->location == LocationType::Board && stump->x == 3 && stump->y == kBoardRows - 1);
+        CHECK(p->Roster().BoardCount() == 2);
+        CHECK(m->TryMoveUnit(0, thorn, LocationType::Bench, 0, 0) == ActionResult::Ok);
+        CHECK(owns(*p, 9110) == nullptr);
+    }
+    // Hexagon: (2) offers 3 of the 6 modules (catalog ids 1..6); the pick is installed and rides into the fight; one slot = no new offer.
+    {
+        auto m = makeMatch(4);
+        if (!m) return;
+        CHECK(catalog.traits->FindByName("Hexagon")->modules.size() == 6);
+        field(*m, 0, 9019, 0, 0);   // Bit
+        CHECK(!m->PendingTraitChoice(0).Pending());
+        field(*m, 0, 9003, 1, 0);   // Cyla
+        const TraitChoice offer = m->PendingTraitChoice(0);
+        CHECK(offer.kind == TraitChoiceKind::Module && offer.trait == 3 && offer.options.size() == 3);
+        CHECK(m->TryPickTraitChoice(0, 7) == ActionResult::InvalidSlot && m->TryPickTraitChoice(0, -1) == ActionResult::InvalidSlot);
+        CHECK(m->TryPickTraitChoice(0, 1) == ActionResult::Ok);
+        CHECK(m->Players().Get(0)->Traits().modules == std::vector<std::uint32_t>{offer.options[1]});
+        CHECK(!m->PendingTraitChoice(0).Pending());
+        nextPlanning(*m);   // the offer does not come back: one slot at (2)
+        CHECK(!m->PendingTraitChoice(0).Pending());
+    }
+    // Phaisa: (4) Vyolith joins after 2 player combats and leaves without (4); (5) at level 9+: the Queen in shop slot 0 for 7 gold.
+    {
+        auto m = makeMatch(6);
+        if (!m) return;
+        PlayerState* p = m->PlayersMutable().Get(0);
+        field(*m, 0, 9016, 0, 0);
+        field(*m, 0, 9021, 1, 0);
+        field(*m, 0, 9015, 2, 0);
+        const UnitId kryx = field(*m, 0, 9029, 3, 0);
+        nextPlanning(*m);
+        CHECK(p->Traits().phaisaCombats == 1 && owns(*p, 9041) == nullptr);
+        nextPlanning(*m);
+        CHECK(p->Traits().phaisaCombats == 2 && owns(*p, 9041) != nullptr && owns(*p, 9041)->location == LocationType::Bench);
+        CHECK(p->Shop().Slots()[0] == nullptr || p->Shop().Slots()[0]->id != 9043);   // (4) only: no Queen
+        field(*m, 0, 9039, 4, 0);   // Nihila: Phaisa (5)
+        CHECK(p->Shop().Slots()[0] != nullptr && p->Shop().Slots()[0]->id == 9043 && p->Shop().Slots()[0]->Price() == kSpecialPrice);
+        CHECK(m->TryMoveUnit(0, kryx, LocationType::Bench, 8, 0) == ActionResult::Ok);   // Phaisa (4) on the board: Vyolith stays, no Queen
+        CHECK(owns(*p, 9041) != nullptr && (p->Shop().Slots()[0] == nullptr || p->Shop().Slots()[0]->id != 9043));
+        CHECK(m->TryMoveUnit(0, owns(*p, 9039)->id, LocationType::Bench, 7, 0) == ActionResult::Ok);   // (3): Vyolith goes
+        CHECK(owns(*p, 9041) == nullptr);
+    }
+    // Najmi (2), Win side: 4 / 5 / 6 ... dust per win in a row; the window opens at 2 in a row; a cash-out spends it all.
+    {
+        auto m = makeMatch(8);
+        if (!m) return;
+        PlayerState* p = m->PlayersMutable().Get(0);
+        field(*m, 0, 9008, 0, 0);   // Mira
+        field(*m, 0, 9024, 1, 0);   // Orion
+        CHECK(m->TrySetNajmiSide(0, NajmiSide::Win) == ActionResult::Ok);
+        nextPlanning(*m);
+        CHECK(p->Traits().starDust == 4 && p->Traits().sideStreak == 1 && !m->PendingTraitChoice(0).Pending());
+        nextPlanning(*m);
+        CHECK(p->Traits().starDust == 9 && p->Traits().sideStreak == 2);
+        TraitChoice cash = m->PendingTraitChoice(0);
+        CHECK(cash.kind == TraitChoiceKind::Prototype && cash.trait == 7 && cash.tier == 1 && cash.options == std::vector<std::uint32_t>{0} &&
+              cash.bonusGold == 3);
+        CHECK(m->TryPickTraitChoice(0, -1) == ActionResult::Ok && !m->PendingTraitChoice(0).Pending());   // not now
+        nextPlanning(*m);
+        nextPlanning(*m);
+        nextPlanning(*m);   // 9 + 6 + 7 + 8 = 30: a Prototype of the Win side
+        CHECK(p->Traits().starDust == 30 && p->Traits().sideStreak == 5);
+        cash = m->PendingTraitChoice(0);
+        CHECK(cash.tier == 3 && cash.options == (std::vector<std::uint32_t>{102, 106, 114}) && cash.bonusGold == 2);
+        const int gold = p->Gold();
+        CHECK(m->TryPickTraitChoice(0, 1) == ActionResult::Ok);
+        CHECK(p->Gold() == gold + 2 && p->Traits().starDust == 0 && p->Traits().sideStreak == 0 && p->Traits().prototypes == std::vector<ItemId>{106});
+        CHECK(std::find(p->ItemBag().begin(), p->ItemBag().end(), 106) != p->ItemBag().end() && !m->PendingTraitChoice(0).Pending());
+        // A result against the side ends the streak (the dust stays); a switch resets the streak too.
+        p->TraitsMutable().starDust = 20;
+        p->TraitsMutable().sideStreak = 3;
+        CHECK(m->TrySetNajmiSide(0, NajmiSide::Lose) == ActionResult::Ok);
+        CHECK(p->Traits().sideStreak == 0 && p->Traits().starDust == 20 && !m->PendingTraitChoice(0).Pending());
+        nextPlanning(*m);   // a win on the Lose side
+        CHECK(p->Traits().starDust == 20 && p->Traits().sideStreak == 0);
+        // The cash-out is a Planning thing: taken in Combat it is refused.
+        p->TraitsMutable().sideStreak = 2;
+        CHECK(m->TrySetNajmiSide(0, NajmiSide::Win) == ActionResult::Ok);   // (a switch resets: back to 0)
+        CHECK(!m->PendingTraitChoice(0).Pending());
+    }
+    // Lose side: a loss pays 4 + 2 (+1 per earlier loss of the streak); Najmi (4) multiplies by 1.5 (rounded down).
+    {
+        auto m = makeMatch(9);
+        if (!m) return;
+        PlayerState* p = m->PlayersMutable().Get(0);
+        field(*m, 0, 9008, 0, 0);   // Mira, Orion, Myna, Vega: Najmi (4)
+        field(*m, 0, 9024, 1, 0);
+        field(*m, 0, 9011, 2, 0);
+        field(*m, 0, 9012, 3, 0);
+        field(*m, 1, 9039, 2, 3, 3);   // seat 1: three 3-star 5-costs
+        field(*m, 1, 9045, 3, 3, 3);
+        field(*m, 1, 9036, 4, 3, 3);
+        const int health = p->Health();
+        nextPlanning(*m);
+        CHECK(p->Health() < health);
+        CHECK(p->Traits().sideStreak == 1 && p->Traits().starDust >= 9 && (p->Traits().starDust - 9) % 3 == 0);
+    }
+    // Specials sell for 0; a cash-out snapshot round-trips.
+    {
+        auto m = makeMatch(10);
+        if (!m) return;
+        PlayerState* p = m->PlayersMutable().Get(0);
+        p->TraitsMutable().sideStreak = 2;
+        p->TraitsMutable().starDust = 55;
+        p->TraitsMutable().najmiSide = NajmiSide::Lose;
+        field(*m, 0, 9008, 0, 0);
+        const TraitChoice cash = m->PendingTraitChoice(0);
+        CHECK(cash.tier == 4 && cash.options == (std::vector<std::uint32_t>{110, 118, 122}) && cash.bonusGold == 5);
+        auto again = MatchManager::Restore(m->Snapshot(), m->Config(), db, std::make_unique<V2CombatSimulator>(*data), &error, catalog.items.get(),
+                                           catalog.encounters.get(), nullptr, RestoreOptions{}, catalog.traits.get(), data.get());
+        CHECK(again != nullptr && again->StateHash() == m->StateHash() && again->PendingTraitChoice(0) == cash);
+        const std::size_t bag = p->ItemBag().size();
+        CHECK(m->TryPickTraitChoice(0, 0) == ActionResult::Ok);
+        CHECK(p->ItemBag().size() == bag + 2);   // the prototype + a random component
+        CHECK(p->AcquireUnit(db.Find(9041)) == ActionResult::Ok);   // (specials never come from the pool)
+        const int gold = p->Gold();
+        CHECK(m->TrySellUnit(0, owns(*p, 9041)->id) == ActionResult::Ok && p->Gold() == gold);
+    }
 }
 
 // The v2 engine behind the match (V2Combat.h): the catalog built from data/v2 is the 36 + 5 roster with v2 trait ids, and
@@ -4963,6 +5165,10 @@ void TestV2Match() {
             V2CombatSimulator sim(*data);
             const std::vector<CombatOutcome> out = sim.Simulate(ctx);
             CHECK(out.size() == 1 && !out[0].log.events.empty());
+            if (!out.empty() && out[0].winner != CombatWinner::Draw) {   // one Bone killed the other: the winner's roster unit has the kill
+                const PlayerState* winner = players.Get(out[0].winner == CombatWinner::Home ? 0 : 1);
+                CHECK(out[0].kills.size() == 1 && out[0].kills[0].second == 1 && winner->Roster().Find(out[0].kills[0].first) != nullptr);
+            }
             return out.empty() ? 0ull : out[0].log.checksum;
         };
         const std::uint64_t bare = fight(0), armed = fight(25);
@@ -4982,6 +5188,7 @@ int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"Rng", TestRng},
         {"v2 engine: catalog + whole bot matches", TestV2Match},
+        {"v2 origins: Selini, Nature, Hexagon, Phaisa, Najmi", TestV2Origins},
         {"ChampionDatabase", TestDatabase},
         {"Config validation", TestConfigValidation},
         {"SharedChampionPool", TestPool},

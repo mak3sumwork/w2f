@@ -551,7 +551,8 @@ private:
         const std::uint64_t seed = cfg_.seed != 0 ? cfg_.seed : cfg_.entropy();
         std::string error;
         auto simulator = MakeSimulator();
-        match_ = MatchManager::Create(config_, *data_.champions, seed, std::move(simulator), &error, data_.items, data_.encounters, data_.motherNature, data_.traits);
+        match_ = MatchManager::Create(config_, *data_.champions, seed, std::move(simulator), &error, data_.items, data_.encounters, data_.motherNature, data_.traits,
+                                      data_.v2);
         if (!match_) {   // a bad configuration is the operator's problem; tell the players and start over
             Broadcast(msg::Error("match_failed", "the server could not start the match: " + error));
             ResetToLobby();
@@ -661,7 +662,7 @@ private:
         std::string restoreError;
         auto simulator = MakeSimulator();
         auto restored = MatchManager::Restore(snapshot, config_, *data_.champions, std::move(simulator), &restoreError, data_.items, data_.encounters, data_.motherNature,
-                                              RestoreOptions{}, data_.traits);
+                                              RestoreOptions{}, data_.traits, data_.v2);
         if (!restored) return fail(restoreError);
 
         match_ = std::move(restored);

@@ -44,7 +44,7 @@ std::unique_ptr<TraitDatabase> TraitDatabase::Create(std::vector<TraitDefinition
                 if (&other != &m && other.id == m.id) return fail("trait '" + trait.name + "': duplicate module id");
             }
         }
-        if (!trait.modules.empty() && trait.invention == 0) return fail("trait '" + trait.name + "': modules need an \"invention\" summon to carry them");
+        if (!trait.v2 && !trait.modules.empty() && trait.invention == 0) return fail("trait '" + trait.name + "': modules need an \"invention\" summon to carry them");
         for (const TraitMutation& mutation : trait.mutations) {
             AbilityDefinition wrapper;
             wrapper.id = 1;

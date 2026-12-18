@@ -1205,29 +1205,53 @@
       },
       "cash_out_ready": {
        "type": "boolean",
-       "description": "(revision 11) the cash-out window is open (2 in a row on the side); a cash-out closes it"
+       "description": "(revision 11) the cash-out window is open (side_streak >= 2); a cash-out or a result against the side closes it"
       },
       "trait_gold": {
        "type": "integer",
-       "minimum": 0
+       "minimum": 0,
+       "description": "Selini (Prosperity): gold the path made this match"
       },
       "takedown_counter": {
        "type": "integer",
-       "minimum": 0
+       "minimum": 0,
+       "description": "Selini (Prosperity): takedowns not paid out yet"
       },
       "unit_granted": {
-       "type": "boolean"
+       "type": "boolean",
+       "description": "(revision 12) Phaisa (4) has earned Vyolith (2+ player combats with it)"
       },
       "modules": {
        "type": "array",
        "items": {
         "type": "integer",
         "minimum": 0
-       }
+       },
+       "description": "Hexagon: installed module ids (catalog trait modules)"
       },
       "unlocked": {
        "type": "array",
        "description": "(revision 6) unlockable champions (Hexa) this player's shop may now offer",
+       "items": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "selini_path": {
+       "enum": [
+        "enlightenment",
+        "prosperity"
+       ],
+       "description": "(revision 12) Selini's path for this player, picked from the match seed"
+      },
+      "phaisa_combats": {
+       "type": "integer",
+       "minimum": 0,
+       "description": "(revision 12) player combats fought with Phaisa (4)"
+      },
+      "prototypes": {
+       "type": "array",
+       "description": "(revision 12) Najmi prototypes received this match (max 3)",
        "items": {
         "type": "integer",
         "minimum": 0

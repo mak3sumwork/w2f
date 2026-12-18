@@ -11,15 +11,17 @@ namespace w2f {
 std::unique_ptr<MatchManager> MatchManager::Create(const GameConfig& config, const ChampionDatabase& database,
                                                    std::uint64_t seed, std::unique_ptr<ICombatSimulator> simulator,
                                                    std::string* error, const ItemDatabase* items, const EncounterDatabase* encounters,
-                                                   const MotherNatureDatabase* motherNature, const TraitDatabase* traits) {
+                                                   const MotherNatureDatabase* motherNature, const TraitDatabase* traits,
+                                                   const v2::Data* origins) {
     if (!config.Validate(error)) return nullptr;
     // Private ctor: can't use make_unique.
-    return std::unique_ptr<MatchManager>(new MatchManager(config, database, seed, std::move(simulator), items, encounters, motherNature, traits));
+    return std::unique_ptr<MatchManager>(
+        new MatchManager(config, database, seed, std::move(simulator), items, encounters, motherNature, traits, origins));
 }
 
 MatchManager::MatchManager(const GameConfig& config, const ChampionDatabase& database, std::uint64_t seed,
                            std::unique_ptr<ICombatSimulator> simulator, const ItemDatabase* items, const EncounterDatabase* encounters,
-                           const MotherNatureDatabase* motherNature, const TraitDatabase* traits)
+                           const MotherNatureDatabase* motherNature, const TraitDatabase* traits, const v2::Data* origins)
     : config_(config),
       database_(database),
       items_(items),
@@ -32,8 +34,9 @@ MatchManager::MatchManager(const GameConfig& config, const ChampionDatabase& dat
       players_(config.match.playerCount, config.player, config.shop, pool_, seed, static_cast<IPlayerListener*>(this), items),
       simulator_(std::move(simulator)),
       gifts_(static_cast<std::size_t>(config.match.playerCount)),
+      origins_(origins),
       choices_(static_cast<std::size_t>(config.match.playerCount)) {
-    ChooseTraitPaths();
+    ChooseSeliniPaths();
 }
 
 // ---- Listeners ---------------------------------------------------------------------------
@@ -207,7 +210,7 @@ void MatchManager::RunCombat() {
     outcomes_.clear();
     if (simulator_) {
         const CombatContext context{round_, Rng(seed_, kRngStreamCombatBase + static_cast<std::uint64_t>(round_)).Next64(),
-                                    players_, matchups_, config_.match.combatTicks, encounters_, &database_, traitPaths_};
+                                    players_, matchups_, config_.match.combatTicks, encounters_, &database_};
         outcomes_ = simulator_->Simulate(context);
     } else {
         for (const Matchup& m : matchups_) {
@@ -248,8 +251,7 @@ void MatchManager::ApplyCombatOutcomes() {
                 outcome.damageToLoser = damage;
                 for (IMatchListener* listener : listeners_) listener->OnPlayerDamaged(home->Id(), damage, home->Health());
             }
-            GrantTraitRewards(*home, outcome, true, false);
-            continue;
+            continue;   // creep rounds pay the origins nothing (Origins.AfterFight: player combats only)
         }
 
         PlayerState* away = players_.Get(outcome.matchup.away);
@@ -282,8 +284,8 @@ void MatchManager::ApplyCombatOutcomes() {
                 if (!ghost) away->RecordRoundResult(RoundResult::Draw);
                 break;
         }
-        GrantTraitRewards(*home, outcome, true, outcome.winner == CombatWinner::Away);
-        if (!ghost) GrantTraitRewards(*away, outcome, false, outcome.winner == CombatWinner::Home);
+        GrantTraitRewards(*home, outcome, true);   // a ghost fight counts for the home side
+        if (!ghost) GrantTraitRewards(*away, outcome, false);
     }
 
     // Eliminate everyone who hit 0 this round. If several fall at once, the one who took the
@@ -621,7 +623,7 @@ ActionResult MatchManager::TryRerollShop(PlayerId player) {
     if (check != ActionResult::Ok) return check;
     if (IsShopClosed()) return ActionResult::ShopClosed;
     const ActionResult result = p->Shop().TryReroll();
-    if (result == ActionResult::Ok) OfferQueen(*p);   // the Queen stays on offer while the player qualifies
+    if (result == ActionResult::Ok) AfterRosterChange(player);   // the Queen stays on offer while the player qualifies
     return result;
 }
 
@@ -654,6 +656,7 @@ ActionResult MatchManager::TrySetNajmiSide(PlayerId player, NajmiSide side) {
     if (tp.najmiSide != side) {
         tp.najmiSide = side;
         tp.sideStreak = 0;
+        AfterRosterChange(player);   // the cash-out window closes
     }
     return ActionResult::Ok;
 }
@@ -663,7 +666,7 @@ ActionResult MatchManager::TryBuyXp(PlayerId player) {
     const ActionResult check = ResolveActor(player, p, ActorRule::Shop);
     if (check != ActionResult::Ok) return check;
     const ActionResult result = p->TryBuyXp();
-    if (result == ActionResult::Ok) CheckUnlocks(*p);   // a new level can complete an unlock
+    if (result == ActionResult::Ok) AfterRosterChange(player);   // a new level: board slots, the Queen, unlocks
     return result;
 }
 
@@ -703,7 +706,9 @@ ActionResult MatchManager::TryCombineItems(PlayerId player, ItemId first, ItemId
     PlayerState* p = nullptr;
     const ActionResult check = ResolveActor(player, p, ActorRule::Bench);
     if (check != ActionResult::Ok) return check;
-    return p->TryCombineBagItems(first, second);
+    const ActionResult result = p->TryCombineBagItems(first, second);
+    if (result == ActionResult::Ok) AfterRosterChange(player);
+    return result;
 }
 
 ActionResult MatchManager::TryUnequipItem(PlayerId player, UnitId unit, int slot) {
@@ -836,8 +841,9 @@ std::uint64_t MatchManager::StateHash() const {
         const TraitChoice& choice = choices_[static_cast<std::size_t>(i)];
         if (!(tp == TraitProgress{}) || choice.Pending()) {
             h.Add(0x7EA17ull);
-            for (int v : {tp.traitGold, tp.takedownCounter, tp.starDust, tp.grantCombats, tp.unitGranted ? 1 : 0, tp.moduleTiersOffered,
-                          static_cast<int>(tp.najmiSide), tp.sideStreak, tp.cashOutReady ? 1 : 0}) h.AddInt(v);
+            for (int v : {static_cast<int>(tp.seliniPath), tp.traitGold, tp.takedownCounter, tp.starDust, tp.phaisaCombats,
+                          static_cast<int>(tp.najmiSide), tp.sideStreak}) h.AddInt(v);
+            for (ItemId item : tp.prototypes) h.Add(0x9707ull ^ item);
             for (std::uint32_t m : tp.modules) h.Add(m);
             for (ChampionId c : tp.unlocked) h.Add(0x0C0Cull ^ c);
             h.Add(static_cast<std::uint64_t>(choice.kind));

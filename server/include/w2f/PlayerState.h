@@ -26,26 +26,28 @@
 
 namespace w2f {
 
-// What the v2 traits remember about one player across rounds (see Trait.h). Everything here is part of the snapshot and the state hash.
-// Najmi's win/lose loop (2026-12): which result pays star dust. Lose is the default (the loop before 2026-12 paid only on losses).
+// What the origins remember about one player across rounds (MatchTraits.cpp, a port of w2f-roblox Match/Origins.luau; Najmi is the
+// 2026-12-18 design in docs/design/ROSTER_V2.md). Everything here is part of the snapshot and the state hash.
+// Najmi's win/lose loop: which result pays star dust.
 enum class NajmiSide : std::uint8_t { Lose = 0, Win = 1 };
+// Selini's path, picked for every player from the match seed when the match is created.
+enum class SeliniPath : std::uint8_t { Enlightenment = 0, Prosperity = 1 };
 
 struct TraitProgress {
-    int traitGold = 0;           // Selini (Prosperity): gold earned through the path so far (its bonus grows with it)
-    int takedownCounter = 0;     // Selini (Prosperity): takedowns toward the next gold
+    SeliniPath seliniPath = SeliniPath::Enlightenment;
+    int traitGold = 0;           // Selini (Prosperity): gold the path made this match (its bonus grows with it)
+    int takedownCounter = 0;     // Selini (Prosperity): Selini takedowns not paid out yet
     int starDust = 0;            // Najmi: banked star dust
-    int grantCombats = 0;        // Phaisa: player combats fought with the Rift Herald breakpoint active
-    bool unitGranted = false;    // Phaisa: the Rift Herald was given (once per match)
-    int moduleTiersOffered = 0;  // Hexagon: the highest module tier already offered
-    std::vector<std::uint32_t> modules;   // Hexagon: chosen module ids, in the order they were chosen
-    std::vector<ChampionId> unlocked;     // unlockable champions this player has unlocked (Hexa), in the order they were unlocked
+    int phaisaCombats = 0;       // Phaisa: player combats fought with Phaisa (4)
+    std::vector<std::uint32_t> modules;   // Hexagon: installed module ids (1-based index into the trait's modules), in the order chosen
+    std::vector<ChampionId> unlocked;     // unlockable champions this player has unlocked, in the order they were unlocked
     NajmiSide najmiSide = NajmiSide::Lose;   // Najmi: the side picked in Planning (set_najmi_side); switching resets sideStreak
-    int sideStreak = 0;                      // Najmi: player combats in a row whose result matched the side
-    bool cashOutReady = false;               // Najmi: the cash-out window is open (sideStreak reached the breakpoint's cashOutAfter); closes on a cash-out
+    int sideStreak = 0;                      // Najmi: player combats in a row whose result matched the side (2+ = the cash-out window)
+    std::vector<ItemId> prototypes;          // Najmi: prototypes received this match (max 3)
     bool operator==(const TraitProgress& o) const {
-        return traitGold == o.traitGold && takedownCounter == o.takedownCounter && starDust == o.starDust && grantCombats == o.grantCombats &&
-               unitGranted == o.unitGranted && moduleTiersOffered == o.moduleTiersOffered && modules == o.modules && unlocked == o.unlocked &&
-               najmiSide == o.najmiSide && sideStreak == o.sideStreak && cashOutReady == o.cashOutReady;
+        return seliniPath == o.seliniPath && traitGold == o.traitGold && takedownCounter == o.takedownCounter && starDust == o.starDust &&
+               phaisaCombats == o.phaisaCombats && modules == o.modules && unlocked == o.unlocked && najmiSide == o.najmiSide &&
+               sideStreak == o.sideStreak && prototypes == o.prototypes;
     }
 };
 
@@ -167,7 +169,8 @@ public:
     // ---- Plants (the Nature trait; the MatchManager decides which) ----
     // Puts a plant on the free board cell (x, y) / takes one away. Reported as a unit bought / sold for 0 gold.
     bool GrantPlant(const ChampionDefinition* plant, int starLevel, int x, int y);
-    bool RemovePlant(UnitId unit);
+    // Takes away a unit that is not the player's to keep any more (a plant, Vyolith): its items go back to the bag. Reported as sold for 0.
+    bool RemoveGrantedUnit(UnitId unit);
 
     // ---- Snapshot ----
     // Overwrites this player with saved state. It does NOT touch the shared pool: the pool's counts are restored
@@ -180,8 +183,11 @@ public:
     void Eliminate(int placement);
     void SetPlacement(int placement) { placement_ = placement; }
 
-private:
+    // Board slots = the level + extra slots from items on fielded units (Crown of the Seed). Runs on every level change; the origins'
+    // upkeep runs it after board changes.
     void SyncBoardCapacity();
+
+private:
     bool BenchOnlyPurchaseFits(const ChampionDefinition* champion, int starLevel) const;
 
     PlayerId id_;

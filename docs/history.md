@@ -128,3 +128,11 @@ Whenever we lock down a major engine mechanic, rule or convention (a new primiti
 * **Old engine deleted (2026-12-18):** `CombatSimulator.{h,cpp}`, the golden fights, `w2f_demo`, `w2f_ladder` and every test that ran an old-engine fight are gone; v2 (`V2Combat.h`) is the only
   simulator. data/champions.json, traits.json and pve.json moved to `tests/data/prev2_*.json`: only the old match-origin tests (MatchTraits, until A2) and the old champion-file loader tests use them.
   Still old until A3: `data/items.json` + the ability/effect data model (`Ability.h`, ChampionLoader's champion parsing) the items and those tests use. Snapshots accept event types up to `kLastCombatEventType`.
+* **Origins in the match (A2, 2026-12-18):** `src/MatchTraits.cpp` = a 1:1 port of `w2f-roblox Match/Origins.luau` on the v2 data (`MatchManager::Create(..., origins = v2::Data*)`).
+  Upkeep (plants, board slots incl. Crown of the Seed, Vyolith's stay, the Queen in shop slot 0 at 7 gold, a Hexagon module offer, a Najmi cash-out offer) runs at
+  Planning start and after every accepted Planning action. AfterFight = player combats only (a ghost counts for home; creep rounds never): Selini Enlightenment XP /
+  Prosperity gold per Selini kills, Najmi dust, Phaisa count (Vyolith after 2). Takedowns = `CombatOutcome::kills` (v2 Death events by killer). Selini path per
+  player from stream `kRngStreamSelini`, seat order. Hexagon module ids = 1-based index in the trait's modules; an offer stays until answered. Specials sell for 0.
+* **Najmi (ROSTER_V2, 2026-12-18), AI readings where the design is silent:** dust and streak move only while Najmi (2) is on the board for that fight; the cash-out
+  is a `trait_choice` of kind prototype (options = the side's prototypes not received yet, or {0}; -1 = not now, back next Planning), Planning only; the random
+  component / champion are drawn when it is taken (stream `kRngStreamNajmiBase`); a champion with no room pays its cost. Prototype sides: `side` in data/v2/items.json.

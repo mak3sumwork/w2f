@@ -25,6 +25,9 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "v2
 # data the Luau engine ran, so the parity fixture never changes):
 #   * Najmi prototypes: ONE version each (user 2026-12-18): the old tier III numbers, ids 102/106/110/114/118/122.
 PROTOTYPES_ONE_VERSION = True
+#   * Najmi's sides (user 2026-12-17, ROSTER_V2 "Najmi"): which side's cash-out gives each prototype.
+NAJMI_SIDES = {"Pulsar Core": "Win", "Nebula Veil": "Win", "Star Map": "Win",
+               "Supernova Shard": "Lose", "Cosmic Loom": "Lose", "Gravity Lens": "Lose"}
 #   * trait ids (the CombatEvent stream and the UE client name traits by id): the old data/traits.json ids where the name
 #     exists there, new ids appended for the traits it never had.
 TRAIT_IDS = {"Helios": 1, "Phaisa": 2, "Hexagon": 3, "Selini": 6, "Najmi": 7, "Coregons": 8, "Assassin": 9, "Bastion": 10,
@@ -184,6 +187,8 @@ def main():
             it["name"] = i["name"].removesuffix(" III")
         else:
             it["tier"] = i.get("tier")
+        if it["name"] in NAJMI_SIDES:
+            it["side"] = NAJMI_SIDES[it["name"]]
         if i.get("effects"):
             it["effects"] = mods(i["effects"])
         items.append(it)

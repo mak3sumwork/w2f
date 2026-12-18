@@ -30,26 +30,31 @@ namespace w2f {
 
 class TraitDatabase;
 struct TraitDefinition;
-struct TraitCountUnit;
+namespace v2 {
+struct Data;
+}
 
-// ---- Trait system v2: the decisions and rewards the traits hand a player (see Trait.h) ----
+// ---- The origins' match rules (MatchTraits.cpp): the decisions and rewards they hand a player ----
 
-// A choice waiting for a player: Hexagon offers modules (pick one), Najmi offers a star-dust prototype (take it, or decline and bank the dust).
+// A choice waiting for a player. Module: Hexagon offers up to 3 modules (pick one; the offer stays until answered).
+// Prototype: Najmi's cash-out, on offer during Planning while the window is open (2+ results in a row on the player's side): `options`
+// = the prototypes the player may pick (item ids), or the single option 0 when this cash-out gives none; -1 = not now (it comes back
+// next Planning). Never a pop-up: the client shows it on the Najmi panel.
 enum class TraitChoiceKind : std::uint8_t { None, Module, Prototype };
 struct TraitChoice {
     TraitChoiceKind kind = TraitChoiceKind::None;
     std::uint32_t trait = 0;              // the trait asking
-    int tier = 0;                         // Module: the module tier (1..3). Prototype: the cash-out tier = hundreds of star dust banked (1..6)
-    std::vector<std::uint32_t> options;   // Module: module ids. Prototype: item ids (pick one)
-    int bonusGold = 0;                    // Prototype cash-out: gold paid along with the picked item
-    std::vector<std::uint32_t> bonusItems;   // Prototype cash-out: items given along with the picked one (the bigger cash-outs)
+    int tier = 0;                         // Module: 1. Prototype: the cash-out tier the dust reaches (1..6)
+    std::vector<std::uint32_t> options;   // Module: module ids. Prototype: item ids, or {0}
+    int bonusGold = 0;                    // Prototype: the gold the cash-out pays
+    std::vector<std::uint32_t> bonusItems;   // (unused since the 2026-12-18 Najmi: the random parts are drawn when it is taken)
     bool Pending() const { return kind != TraitChoiceKind::None; }
     bool operator==(const TraitChoice& o) const {
         return kind == o.kind && trait == o.trait && tier == o.tier && options == o.options && bonusGold == o.bonusGold && bonusItems == o.bonusItems;
     }
 };
 
-// What the traits paid a player after a combat (Resolution): Selini's XP and gold, Najmi's star dust, Hexagon's Mining Drill, Phaisa's Rift Herald.
+// What the origins paid a player after a combat (Resolution): Selini's XP and gold, Najmi's star dust, Phaisa's Vyolith.
 struct TraitRewards {
     int xp = 0;
     int gold = 0;
@@ -129,7 +134,8 @@ public:
                                                 std::uint64_t seed, std::unique_ptr<ICombatSimulator> simulator,
                                                 std::string* error = nullptr, const ItemDatabase* items = nullptr,
                                                 const EncounterDatabase* encounters = nullptr,
-                                                const MotherNatureDatabase* motherNature = nullptr, const TraitDatabase* traits = nullptr);
+                                                const MotherNatureDatabase* motherNature = nullptr, const TraitDatabase* traits = nullptr,
+                                                const v2::Data* origins = nullptr);
 
     // Owns objects that reference each other (players hold a pointer back to it), so it is pinned in memory.
     MatchManager(const MatchManager&) = delete;
@@ -165,13 +171,10 @@ public:
     // The shop is open in every Planning phase (FEEDBACK V1, demo 1.1); only Mother Nature's gift phase closes it (and the opening rounds, if configured).
     bool IsShopClosed() const { return phase_ == MatchPhase::MotherNature || config_.match.IsOpeningRound(round_); }
     const MotherNatureDatabase* MotherNature() const { return motherNature_; }
-    // Trait system v2 (all empty / none when the match runs without trait data -- then the traits only act inside fights).
-    // `traits` (optional, must outlive the match) turns on the match-level half of the traits: the path each trait with paths takes this match,
-    // after-combat rewards, choices, plants, granted and offered units.
+    // The trait ids / counts (`traits`, optional) and the origins' match rules (`origins` = the v2 data, optional; both must outlive the
+    // match). Without `origins` the traits only act inside fights: no Selini XP / gold, no Najmi dust, no modules, plants or specials.
     const TraitDatabase* Traits() const { return traits_; }
-    // The path the match picked for each trait that has paths (trait id, path index), chosen from the match seed when it was created.
-    const std::vector<std::pair<std::uint32_t, int>>& TraitPaths() const { return traitPaths_; }
-    int TraitPath(std::uint32_t trait) const;
+    const v2::Data* Origins() const { return origins_; }
     // The choice waiting for `player` (kind None when there is none).
     const TraitChoice& PendingTraitChoice(PlayerId player) const;
     // How many different champions on `player`'s board carry `trait`, and the tier that reaches (0 = none).
@@ -216,7 +219,8 @@ public:
     ActionResult TryUnequipItem(PlayerId player, UnitId unit, int slot);
     // Combine two components of the player's item bag into a finished item (any phase in which items may be handled, like equipping to a bench unit).
     ActionResult TryCombineItems(PlayerId player, ItemId first, ItemId second);
-    // Answer the pending trait choice: an option index, or -1 to decline a prototype (a module must be picked). Any phase in which the shop is usable.
+    // Answer the pending trait choice: an option index (a module: any phase in which the shop is usable; Najmi's cash-out: Planning only),
+    // or -1 to put a cash-out off until the next Planning (a module must be picked).
     ActionResult TryPickTraitChoice(PlayerId player, int index);
 
     // ---- Snapshot / restore (see Snapshot.h) ----
@@ -229,7 +233,8 @@ public:
                                                  const ChampionDatabase& database, std::unique_ptr<ICombatSimulator> simulator,
                                                  std::string* error = nullptr, const ItemDatabase* items = nullptr,
                                                  const EncounterDatabase* encounters = nullptr, const MotherNatureDatabase* motherNature = nullptr,
-                                                 const RestoreOptions& options = RestoreOptions{}, const TraitDatabase* traits = nullptr);
+                                                 const RestoreOptions& options = RestoreOptions{}, const TraitDatabase* traits = nullptr,
+                                                 const v2::Data* origins = nullptr);
 
     // ---- Diagnostics ----
     // Every champion copy must be in exactly one of: pool, a shop slot, a unit (a star-N unit
@@ -243,20 +248,19 @@ public:
 private:
     MatchManager(const GameConfig& config, const ChampionDatabase& database, std::uint64_t seed,
                  std::unique_ptr<ICombatSimulator> simulator, const ItemDatabase* items, const EncounterDatabase* encounters,
-                 const MotherNatureDatabase* motherNature, const TraitDatabase* traits);
+                 const MotherNatureDatabase* motherNature, const TraitDatabase* traits, const v2::Data* origins);
 
-    // ---- trait system v2 (MatchTraits.cpp) ----
-    void ChooseTraitPaths();
-    std::vector<TraitCountUnit> BoardUnits(const PlayerState& player) const;
-    int TierFor(const PlayerState& player, const TraitDefinition& trait, int* countOut) const;
-    void AfterRosterChange(PlayerId player);   // plants, module offers, the Queen
+    // ---- the origins' match rules (MatchTraits.cpp, a port of w2f-roblox Match/Origins.luau) ----
+    void ChooseSeliniPaths();
+    void AfterRosterChange(PlayerId player);   // Upkeep while the board may change (Planning): plants, slots, specials, offers
+    void Upkeep(PlayerState& player);
     void SyncPlants(PlayerState& player);
-    void OfferQueen(PlayerState& player);
-    void OfferModules(PlayerState& player);
-    void OfferPrototype(PlayerState& player);
-    void GrantTraitRewards(PlayerState& player, const CombatOutcome& outcome, bool home, bool lost);
+    void OfferModule(PlayerState& player);
+    void OfferCashOut(PlayerState& player);
+    void GrantTraitRewards(PlayerState& player, const CombatOutcome& outcome, bool home);
     ActionResult ResolveTraitChoice(PlayerId player, int index, bool automatic);
-    void SettleTraitChoices();   // a Combat begins: every open choice is settled (a module: the first; a prototype: declined)
+    void CashOut(PlayerState& player, std::uint32_t prototype);
+    void SettleTraitChoices();   // a Combat begins: a Najmi cash-out still on offer is put off (modules stay on offer)
 
     int PhaseDuration(MatchPhase phase) const;
     void BeginRound();
@@ -326,7 +330,7 @@ private:
         bool settled = false;
     };
     std::vector<PlayerGifts> gifts_;
-    std::vector<std::pair<std::uint32_t, int>> traitPaths_;   // derived from the seed at creation (so not stored in a snapshot)
+    const v2::Data* origins_ = nullptr;
     std::vector<TraitChoice> choices_;                         // per seat
 
     // Derived, not authoritative: never part of a snapshot or of StateHash().

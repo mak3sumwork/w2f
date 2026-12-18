@@ -122,7 +122,8 @@ std::uint64_t ItemDatabase::ContentHash() const {
         }
         h.AddInt(static_cast<std::int64_t>(d.grantsTraits.size()));
         for (const std::string& t : d.grantsTraits) h.AddString(t);
-        h.Add((d.engineEffects ? 1u : 0u) | (d.emblem ? 2u : 0u) | (d.prototype ? 4u : 0u));
+        h.Add((d.engineEffects ? 1u : 0u) | (d.emblem ? 2u : 0u) | (d.prototype ? 4u : 0u) | (d.classCountsTwice ? 8u : 0u));
+        h.AddInt(d.extraBoardSlots);
     }
     return h.value;
 }

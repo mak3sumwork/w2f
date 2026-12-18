@@ -67,6 +67,17 @@ bool ShopManager::OfferSpecial(const ChampionDefinition* champion) {
     return true;
 }
 
+bool ShopManager::WithdrawSpecial(const ChampionDefinition* champion) {
+    if (champion == nullptr || champion->IsPooled()) return false;
+    for (const ChampionDefinition*& slot : slots_) {
+        if (slot == champion) {
+            slot = nullptr;
+            return true;
+        }
+    }
+    return false;
+}
+
 void ShopManager::ReturnShopToPool() {
     for (auto& slot : slots_) {
         if (slot != nullptr && !slot->IsPooled()) {   // a special offer (the Queen) simply goes

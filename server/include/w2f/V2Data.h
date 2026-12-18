@@ -283,6 +283,7 @@ struct ItemDef {
     ItemKind kind = ItemKind::Item;
     std::string trait;   // emblems
     int tier = 0;        // prototypes
+    std::string side;    // Najmi prototypes: "Win" or "Lose", the side whose cash-out gives it
     Mods AsMods() const; // Items.Mods: stats, then effects
 };
 
