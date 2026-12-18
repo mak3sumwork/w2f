@@ -1,6 +1,6 @@
 # W2F history (moved out of CLAUDE.md in Session 1, text unchanged)
 
-Old status, old roadmap, full command table, game-loop rules and Locked Engine Mechanics. Not the plan: the plan is docs/ROADMAP.md.
+Old status, old roadmap, full command table, game-loop rules and Locked Engine Mechanics. Not the plan: the plan is `~/W2F/TODO.md`.
 
 ## Build & Run Commands
 Run from `server/`.

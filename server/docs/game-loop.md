@@ -50,7 +50,7 @@ Without `mother_nature.json` loaded there are no such rounds: every round has it
 ## PvE rounds
 * Everyone alive fights the **same encounter** (chosen from `pve.json` by stage/round, ties broken by the match seed) on their own copy of the board. The fight is an ordinary log played back by the client; the monsters have unit ids above `kMonsterUnitBase` and are on team 1.
   The `Matchup` is `home = player, away = kInvalidPlayerId, awayIsMonsters = true, encounter = <id>`.
-* **Win** (all monsters dead): one random drop is added to the player's gold, roster (a champion, drawn from the shared pool) or item bag (`PveDrop`, stored on the `CombatOutcome` and announced by `IMatchListener::OnPveDrop`). Drop tables and their fallbacks: `docs/champions-json.md`, section `pve.json`.
+* **Win** (all monsters dead): one random drop is added to the player's gold, roster (a champion, drawn from the shared pool) or item bag (`PveDrop`, stored on the `CombatOutcome` and announced by `IMatchListener::OnPveDrop`). Drop tables and their fallbacks: `data/v2/pve.json` (old format notes: `../docs/archive/server-docs/champions-json.md`).
 * **Loss or draw**: nothing. PvE never damages a player and never changes a streak.
 * With no PvE data loaded (`encounters` null, or nothing defined for that round) the round is a round nobody fights: no result, no drop.
 * Drops use their own random streams (`kRngStreamPveBase`, `kRngStreamPveDropBase`, per round), so PvE never disturbs the pairing shuffle of the PvP rounds around it.
